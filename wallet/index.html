@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-V2FZUl/ZQo5qA19Y3fyypOTa0Psv2Rlwd58jzoFghcE='; style-src 'self'; img-src 'self' data:; connect-src http://127.0.0.1:* http://localhost:*; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Quantum Boys Seal Wallet</title>
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{"imports":{"@noble/post-quantum/":"./vendor/@noble/post-quantum/","@noble/hashes/":"./vendor/@noble/hashes/","@noble/curves/":"./vendor/@noble/curves/","@noble/ciphers/":"./vendor/@noble/ciphers/"}}
+</script>
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+  <h1>Quantum Boys · Seal Wallet</h1>
+  <div class="who">
+    <span id="net">not connected</span>
+    <span id="acct" class="mono"></span>
+    <button id="connect" class="primary">Connect wallet</button>
+  </div>
+</header>
+
+<main>
+  <section id="intro">
+    <h2>How this works</h2>
+    <p>Your Boys live in a <b>Seal</b>: a wallet on Ethereum that only moves things when your
+      post-quantum keys sign. Your usual wallet (MetaMask or similar) only pays the gas.</p>
+    <p class="dim">Two keys: the <b>main key</b> (Falcon-512), kept in a password-locked key file,
+      signs everyday actions, and they wait 3 days before they run. The <b>backup key</b>
+      (SLH-DSA), kept as a code you write down, can sound the alarm, recover the Seal if the main
+      key is lost, and, together with the main key, act at once. Keys are made and used here in
+      your browser; nothing is sent anywhere except the signed transactions.</p>
+    <p id="nowallet" class="notice" hidden>No browser wallet found. Install one (for example
+      MetaMask), then reload this page.</p>
+  </section>
+
+  <section id="setup" hidden>
+    <h2>Which deployment?</h2>
+    <p class="dim">This network has no Quantum Boys addresses built in. Paste them (from the
+      launch's <code>plan.json</code> and the QuantumBoys address). They are checked against the
+      chain and remembered on this device. The page then has to take the Seal factory from your
+      node, so check what it shows against <code>plan.json</code>.</p>
+    <div class="row"><label class="grow">QuantumBoys<input id="cfg-boys" class="wide mono" placeholder="0x…"></label></div>
+    <div class="row"><label class="grow">Falcon verifier<input id="cfg-falcon" class="wide mono" placeholder="0x…"></label></div>
+    <div class="row"><label class="grow">SLH-DSA verifier<input id="cfg-slh" class="wide mono" placeholder="0x…"></label></div>
+    <div class="row"><button id="cfg-use" class="primary">Use these</button></div>
+  </section>
+
+  <section id="keys" hidden>
+    <h2>Your keys</h2>
+    <div id="dep-notes"></div>
+    <div id="keys-closed">
+      <p>Open your main key file, or make new keys and a new Seal.</p>
+      <div class="row">
+        <button id="key-new" class="primary">Make new keys</button>
+        <button id="key-open">Open a key file…</button>
+        <input id="key-file" type="file" accept=".json,application/json" hidden>
+      </div>
+      <p class="dim">Lost your key file, or forgot its password? Your backup code alone can sound
+        the alarm and start a recovery.</p>
+      <div class="row"><button id="key-backup-only">Use my backup code only…</button></div>
+      <div id="saved-keys"></div>
+    </div>
+    <div id="keys-open" hidden>
+      <p id="key-mode"></p>
+      <div class="row"><button id="key-lock">Lock (forget the key until the password is entered again)</button></div>
+    </div>
+  </section>
+
+  <section id="seal" hidden>
+    <h2>Your Seal</h2>
+    <p class="mono" id="seal-addr"></p>
+    <div class="row" id="seal-status"></div>
+    <div id="seal-notices"></div>
+    <p class="dim" id="seal-facts"></p>
+    <div id="seal-create" hidden>
+      <p class="notice">This Seal is not on the chain yet. Creating it needs both keys (your backup code).</p>
+      <div class="row"><button id="seal-create-btn" class="primary">Create my Seal</button></div>
+    </div>
+    <h3>Boys in this Seal</h3>
+    <div id="boys" class="grid"></div>
+    <p id="boys-none" class="dim" hidden>None yet.</p>
+  </section>
+
+  <section id="orders" hidden>
+    <h2>Waiting orders (the box)</h2>
+    <p class="dim">Orders the main key signs wait 3 days, then anyone can run them. If you see one
+      you did not make, your main key is in the wrong hands: sound the alarm below.</p>
+    <div class="row">
+      <button id="orders-refresh">Check again</button>
+      <span id="orders-checked" class="dim"></span>
+    </div>
+    <p id="orders-error" class="notice bad" hidden></p>
+    <div id="order-list"></div>
+  </section>
+
+  <section id="get" hidden>
+    <h2>Get Boys</h2>
+    <h3>Mint into your Seal</h3>
+    <p class="dim" id="mint-facts"></p>
+    <div class="row">
+      <label>How many<input id="mint-n" type="number" min="1" max="10" value="1" class="w90"></label>
+      <button id="mint-btn" class="primary">Mint, sealed</button>
+    </div>
+    <h3>Seal a Boy you hold in your connected wallet</h3>
+    <div class="row">
+      <label>Boy number<input id="sealin-id" type="number" min="1" max="512" class="w110"></label>
+      <button id="sealin-btn">Move it into my Seal</button>
+    </div>
+    <h3>Buy a listed Boy</h3>
+    <div class="row">
+      <label>Boy number<input id="buy-id" type="number" min="1" max="512" class="w110"></label>
+      <button id="buy-look">Look up</button>
+    </div>
+    <div id="buy-info"></div>
+  </section>
+
+  <section id="safety" hidden>
+    <h2>Alarm and recovery</h2>
+    <h3>If your main key may be in the wrong hands</h3>
+    <p id="alarm-state" class="notice" hidden></p>
+    <div class="row">
+      <button id="alarm-btn" class="danger">Sound the alarm now (backup code)</button>
+      <button id="tower-btn">Make a watchtower alarm file (backup code)</button>
+    </div>
+    <p class="dim">The alarm locks the Seal: every waiting order and listing dies and the main key
+      can do nothing until a recovery replaces it, or both keys lift the lockdown. It can be
+      sounded once; after that, only both keys lifting the lockdown makes it possible again. A
+      watchtower alarm file lets someone you trust (or a bot) sound it for you; it can do nothing
+      else, and it stops working once the alarm has sounded or a key changes.</p>
+    <h3>If you lost your main key</h3>
+    <div class="row">
+      <button id="recover-btn">Start a recovery (backup code)</button>
+      <button id="finish-btn">Finish a recovery</button>
+    </div>
+    <p class="dim">A recovery first sounds the alarm (if it is not sounded yet), then replaces the
+      main key after 7 days. While the Seal is not locked down, your main key can stop someone
+      else's recovery. But whoever has your backup code can sound the alarm first, and then only
+      both keys together can stop it: use "Take back my Seal". A recovery-cancel file stops one
+      recovery request number (the next one), and only while the Seal is not locked down.</p>
+    <div class="row" id="main-safety">
+      <button id="cancelfile-btn">Make a recovery-cancel file (main key)</button>
+      <button id="unlock-both-btn">Lift the lockdown (both keys)</button>
+    </div>
+    <h3 id="takeback-h">If your backup code may be in the wrong hands</h3>
+    <div class="row">
+      <button id="takeback-btn" class="danger">Take back my Seal (both keys)</button>
+    </div>
+    <p class="dim" id="takeback-p">Both keys together cancel any recovery, replace the backup code
+      with a new one, and lift the lockdown, in one step that acts at once. If you can, send it
+      through a private transaction relay (many wallets offer a "private" or "protected" mode),
+      so nobody watching can act before it lands.</p>
+    <h3 id="change-h">Change a key</h3>
+    <div class="row" id="change-row">
+      <button id="newbackup-btn">New backup key (both keys)</button>
+      <button id="newmain-btn">New main key (both keys)</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Activity</h2>
+    <div id="log"></div>
+  </section>
+</main>
+
+<dialog id="dlg"></dialog>
+<div id="busy" class="busy"></div>
+</body>
+</html>

@@ -1,0 +1,15 @@
+[profile.default]
+# Pinned so a tag always rebuilds byte-identical bytecode. Bump deliberately.
+solc_version = "0.8.37"
+evm_version = "cancun"
+src = "src"
+out = "out"
+libs = ["lib"]
+optimizer = true
+optimizer_runs = 200
+via_ir = true
+fs_permissions = [{ access = "read", path = "./test/vectors" }]
+# The SLH-DSA vector files are megabytes of JSON and a 256f verification is tens of millions of
+# gas; neither fits Foundry's per-test defaults. Production limits are asserted by the tests.
+gas_limit = 9223372036854775807
+memory_limit = 4294967296

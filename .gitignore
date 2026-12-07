@@ -1,0 +1,22 @@
+# Build outputs and local state
+contracts/out/
+contracts/cache/
+contracts/broadcast/
+contracts/previews/
+contracts/snapshots/
+node_modules/
+__pycache__/
+.DS_Store
+
+# Launch files and secrets: never in the repository
+contracts/deploy/
+.env
+*.env
+
+# Not part of the code for the audit
+canary/
+/Quantum Boys — Handoff.pdf
+/Screenshot *.png
+
+# The vendored libraries' own git histories (their upstream commits are named in contracts/audit/SCOPE.md)
+.git-upstream

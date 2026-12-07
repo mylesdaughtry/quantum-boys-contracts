@@ -1,0 +1,3 @@
+Source: https://github.com/usnistgov/ACVP-Server/blob/c719d09ba78c58c8a2083f0967c23fafb2e088bc/gen-val/json-files/SLH-DSA-sigVer-FIPS205/internalProjection.json
+Git blob: cb2d817dd92a877f9c5ab4cb9c985d1bef2427f7 (checked with git hash-object)
+Public domain (NIST).

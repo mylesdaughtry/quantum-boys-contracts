@@ -1,0 +1,20 @@
+--- /Users/user/Desktop/QB/contracts/foundry.toml	2026-12-04 15:38:05
++++ foundry.toml	2026-12-04 18:44:37
+@@ -14,8 +14,16 @@
+ via_ir = true
+ optimizer = true
+ optimizer_runs = 200
++gas_limit = "18446744073709551615" # clone only: the acceptance harness sweeps ~40k renders in one test
+ offline = true
+-fs_permissions = [{ access = "read-write", path = "./previews" }]
++fs_permissions = [
++  { access = "read-write", path = "./previews" },
++  # clone only: the deploy script reads artifacts, the rung file and its config
++  { access = "read", path = "./out" },
++  { access = "read", path = "../canary/out" },
++  { access = "read", path = "../canary/rung_keys.json" },
++  { access = "read", path = "./deploy" },
++]
+ 
+ [fuzz]
+ runs = 512

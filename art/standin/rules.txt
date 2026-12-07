@@ -1,0 +1,4 @@
+# QB STAND-IN ART
+# Pieces that never appear together, one pair a line.
+Headwear/Halo + Eyes/Visor
+Headwear/Cap + Head/Tall

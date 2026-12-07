@@ -1,0 +1,118 @@
+# Quantum Boys: audit scope
+
+For the audit firm. One page on what to audit, how to run it, and what is already known.
+
+**Status:** not deployed anywhere. **Version to audit:** the freeze of 2026-12-07, git tag `audit-freeze-2026-12-07`: the 1,036 files
+listed in `FREEZE-2026-12-07.sha256` (SHA-256 of its list: `1d1ea61de984f1688df99df9a2becd5f2b28253b5b5afa36ff62e823993d5f75`).
+To check your copy, from the project folder: `tail -n +5 contracts/audit/FREEZE-2026-12-07.sha256 | shasum -a 256 -c`.
+Build outputs, `node_modules`, this file and the out-of-scope `canary/` are not in the list. The two
+vendored libraries' own git histories are kept beside them as `.git-upstream`, outside the repository.
+
+## What it is
+
+512 NFTs ("Boys") on Ethereum mainnet at 0.015 ETH. A Boy can sit in a "Seal", a smart wallet that
+acts only on post-quantum signatures: a Falcon-512 main key and an SLH-DSA-SHA2-128s backup key.
+Main-key actions wait 3 days in "the box"; the backup key can sound an alarm; both keys together
+act at once; a lost main key is recovered by the backup key after 7 days. Nobody has any power
+over anyone's Seal: no owner, no council, no pause, no upgrade. The art is fully on chain and fixed
+at launch. The design in full: `../README.md`.
+
+## In scope
+
+| Part | Files | Size |
+| --- | --- | --- |
+| Contracts | `contracts/src/` (QuantumBoys, QuantumBoysRenderer, seal/Seal, seal/SealFactory, seal/VerifierRegistry, seal/PQVerify, verifiers/FalconVerifier, verifiers/SlhDsaVerifier, interfaces) | about 1,800 lines |
+| Launch | `contracts/script/DeployQuantumBoys.s.sol`, `script/ArtData.sol`, `script/rehearse-local.sh` | about 860 lines |
+| Verifier libraries (vendored, unaudited by their authors' account) | `vendor/ETHFALCON/src` (ZKNox, commit `5d60fa1`): what `FalconVerifier` imports, `ZKNOX_falcon_core.sol`, `ZKNOX_HashToPoint.sol` and the NTT files. `vendor/slhdsa-solidity/src` (SKALE, commit `30b9d8b`): `SLHDSA.sol`, the SHA2-128s path | about 3,000 lines in all, a part of it used |
+| Art builder | `art/build_art.py` (Python, standard library only): cleans the owner's SVG/PNG layers and packs the art file the contracts store | about 900 lines |
+| Holder wallet | `wallet/` (a static web page, no build step, and `cli.js`, the offline key tool the treasury signs the launch with); its four pinned packages in `wallet/vendor` (`@noble/post-quantum` 0.7.1, `@noble/hashes`, `@noble/curves`, `@noble/ciphers` 2.4.0; hashes in `wallet/vendor/LOCK.json`) | about 2,600 lines of ours |
+
+Out of scope: `canary/` (an earlier idea, not part of the launch), `contracts/audit/v1-draft/` and
+`contracts/audit/pocs/` (the first draft and the attacks on it, kept for history),
+OpenZeppelin 5.1.0 and forge-std 1.16.2 in `contracts/lib/` as libraries (how we override
+OpenZeppelin's ERC-721 IS in scope).
+
+## What we most want looked at
+
+1. **Can a sealed Boy move without its Seal's signed action?** `QuantumBoys._isAuthorized`, the
+   transient approvals, every OpenZeppelin ERC-721 path.
+2. **The Seal:** replay across chains, Seals, purposes, nonces and key epochs; the box (queue, run,
+   tear up, alarm, lockdown); recovery; `executeWithBoth`; ERC-1271; the relayer fee and gas floor.
+   New since run 2: the alarm sounds only once until lifted, and an action can't start another
+   action of the same Seal.
+3. **The two verifiers and the libraries under them.** Exact lengths, one encoding per key and
+   signature, clean false on bad input, and the cryptography itself. Both libraries are marked
+   unaudited by their authors. This is where an outside expert adds the most.
+4. **VerifierRegistry (no council):** the canary keys, the commit-reveal freeze, the bounties, the
+   30-day listing wait, what a freeze does to Seals.
+5. **The launch script:** can any of its checks pass when it shouldn't; what a half-finished launch
+   leaves behind; what the treasury's two signatures do and don't cover, and whether `cli.js`'s
+   `check-launch` (it rebuilds the message from the chain, deployer, nonce and both keys) can be
+   fooled.
+6. **The art path:** the builder's allow-lists (it was a deny-list until 2026-12-06 and was broken;
+   see below), the renderer's reads across data contracts, and what marketplaces are asked to show
+   (the picture, and an HTML hover page with a Content-Security-Policy).
+7. **The wallet:** the digests it signs against the contracts' own, the key file and paper backup
+   code, the Falcon conversions, the page's Content-Security-Policy, and the `@noble` packages
+   (`@noble/post-quantum` is not independently audited and its Falcon signing makes no
+   side-channel claim).
+
+The longer list, by file: `../README.md`, "Audit focus".
+
+## How to build and run
+
+Needs Foundry (built and tested with forge 1.8.4, solc 0.8.36, `via_ir`), Node 24, Python 3.12 or
+later, OpenSSL 3.5 or later (for the SLH-DSA key in the rehearsal). Nothing is downloaded at build
+time (`offline = true`); `ffi` is off.
+
+```bash
+cd contracts && forge build --force && forge test
+```
+```bash
+cd contracts && bash script/rehearse-local.sh
+```
+```bash
+python3 -I art/test_build_art.py
+```
+```bash
+cd wallet && node --test test/core.test.js test/e2e.test.js
+```
+
+- On 2026-12-07 all pass: 212 contract tests, 32 art builder tests, 25 wallet unit tests and 17
+  wallet tests on a live local chain with the real verifiers; the rehearsal; and the Monte Carlo
+  (a million random actions, `montecarlo/RESULTS.md`).
+- `rehearse-local.sh` runs the whole launch on a throwaway local chain with the real verifiers:
+  plan, the treasury signs offline with both keys, run, re-check, a trial sale.
+- Always `forge build --force` before trusting a result that compares deployed code with the
+  build: a partial rebuild can make that comparison refuse a correct launch (it fails safe).
+- Never run two forge processes on the project at once; the build cache does not survive it.
+
+## What is already known
+
+| Read this | For |
+| --- | --- |
+| `KNOWN-STATE.md` | The design decisions (a deviation from one IS a finding) and the accepted residuals, each with what would reopen it. Start here. |
+| `FINDINGS.md` | Our own adversarial review of the first draft (86 agents, 90 findings, each with a proof test), what v2 changed, a second review, and everything since. |
+| `FUSED-AUDIT-2026-12-06.md` and `-run2.md` | The latest internal pass. Run 1 broke the art cleaner (QB-1 to QB-4, fixed). Run 2 (24 specialists, 2026-12-07) found 17 new problems (QB-5 to QB-21), among them a high one in `buy` (a buyer's contract could send the seller's money to the treasury). All but one are fixed, each with a test that fails against the old code; the owner kept QB-16 as a known limit (see the list below). Status table: `FINDINGS.md`, "Fused audit run 2". |
+| `montecarlo/RESULTS.md` | Four simulations: a million random actions against the contracts, the reveal, the art picker, and a thief with one key against the holder. |
+
+Open and known, not for you to find again:
+- The art in `art/build` is a stand-in until the owner's layer files arrive; the launch script
+  refuses it on mainnet.
+- Nothing watches a Seal or alerts a holder yet (KNOWN-STATE A14). The box's 3 days only help a
+  holder who looks, or has a watchtower.
+- The hover page has been tried in one desktop browser only, not on phones or on OpenSea.
+- The treasury's keys, the mint dates and a test-network rehearsal with the real keys are still to
+  come.
+- Whoever builds the reveal block can choose which Boy gets the rarest art (run 2, QB-16; KNOWN-STATE
+  A21). The owner kept the block-hash reveal as a known limit, written in the README. The reveal
+  block is now 70 blocks after scheduling, past the proposers Ethereum names in advance.
+- Money: `buy` pays the seller before it calls the buyer, and `mint`, `buy`, `withdraw`,
+  `claimProceeds` share one transient lock (since run 2). Listings made before the reveal end when
+  it is scheduled. A canary proof waits 32 blocks between commit and reveal.
+
+## What we'd like back
+
+Findings with a proof where possible (a Foundry test in `contracts/test/`, a layer file for the
+art builder, or steps in the wallet), severity by what a holder or the treasury can lose, and for
+each fix you suggest, what it would break. Questions: CONTACT_LINE

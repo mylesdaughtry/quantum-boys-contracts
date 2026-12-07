@@ -1,0 +1,14 @@
+[profile.default]
+src = "src"
+test = "test"
+out = "out"
+libs = ["lib"]
+remappings = ["forge-std/=/Users/user/Desktop/QB/contracts/lib/forge-std/src/","InterfaceVerifier/=lib/InterfaceVerifier/src/","sstore2/=lib/sstore2/contracts/"]
+solc_version = "0.8.36"
+via_ir = true
+optimizer = true
+optimizer_runs = 200
+offline = true
+ffi = false
+gas_limit = 72057594037927935
+fs_permissions = [{ access = "read", path = "./test/" }]

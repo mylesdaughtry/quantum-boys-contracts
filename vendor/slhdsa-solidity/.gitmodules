@@ -1,0 +1,6 @@
+[submodule "lib/forge-std"]
+	path = lib/forge-std
+	url = https://github.com/foundry-rs/forge-std
+[submodule "lib/pq-verifier-interface"]
+	path = lib/pq-verifier-interface
+	url = https://github.com/skalenetwork/pq-verifier-interface
