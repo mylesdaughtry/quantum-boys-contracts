@@ -1,0 +1,41 @@
+Quantum Boys art: 11,940 bytes (STAND-IN ART)
+stored in 1 data contract, about 2,632,040 gas
+
+Background
+  Dusk                             weight    25    127 Boys   24.8%
+  Ember                            weight    15     76 Boys   14.8%
+  Midnight                         weight    30    154 Boys   30.1%
+  Moss                             weight    20    106 Boys   20.7%
+  Static                           weight    10     49 Boys    9.6%
+
+Body
+  Hoodie                           weight    35    174 Boys   34.0%
+  Jacket                           weight    30    151 Boys   29.5%
+  Plate Armor                      weight    15     78 Boys   15.2%
+  Suit                             weight    20    109 Boys   21.3%
+
+Head
+  Boxy                             weight    30    183 Boys   35.7%
+  Hex                              weight    10     46 Boys    9.0%
+  Round                            weight    40    196 Boys   38.3%
+  Tall                             weight    20     87 Boys   17.0%
+
+Eyes
+  Dots                             weight    35    186 Boys   36.3%
+  Pixel                            weight     8     49 Boys    9.6%
+  Qubit                            weight    12     73 Boys   14.3%
+  Slits                            weight    20     96 Boys   18.8%
+  Visor                            weight    25    108 Boys   21.1%
+
+Mouth
+  Flat                             weight    35    188 Boys   36.7%
+  Grill                            weight    15     71 Boys   13.9%
+  Open                             weight    20    106 Boys   20.7%
+  Smile                            weight    30    147 Boys   28.7%
+
+Headwear
+  Antenna                          weight    25    140 Boys   27.3%
+  Cap                              weight    15     51 Boys   10.0%
+  Crown                            weight     8     36 Boys    7.0%
+  Halo                             weight    12     57 Boys   11.1%
+  None                             weight    40    228 Boys   44.5%

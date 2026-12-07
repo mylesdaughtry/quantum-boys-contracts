@@ -1,0 +1,10 @@
+contracts/out/
+contracts/cache/
+contracts/broadcast/
+contracts/deploy/
+contracts/previews/*
+!contracts/previews/.gitkeep
+contracts/snapshots/
+.DS_Store
+.env
+*.env

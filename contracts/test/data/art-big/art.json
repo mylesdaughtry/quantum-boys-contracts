@@ -1,0 +1,4947 @@
+{
+ "format": "QBA1",
+ "file": "art.bin",
+ "bytes": 58149,
+ "sha256": "7d2c9809c6c553fff3b5702d47e8c1a25549e92a88b3ae0927735994a644080d",
+ "standIn": true,
+ "source": "/private/tmp/claude-501/s/141848613169/scratchpad/bigart",
+ "seed": "eeeb387d524dd8fe4273177c0f796562de3539300150deea7994992b05a78224",
+ "viewBox": "0 0 1000 1000",
+ "unrevealed": "the most common Boy, blurred",
+ "dataContracts": 3,
+ "storeGasAbout": 12719184,
+ "largestBoy": {
+  "combination": 116,
+  "drawingBytes": 7982
+ },
+ "layers": [
+  {
+   "name": "Texture",
+   "pieces": [
+    {
+     "name": "Grain 1",
+     "weight": 1,
+     "count": 31,
+     "drawingBytes": 3780,
+     "file": "Grain 1.svg"
+    },
+    {
+     "name": "Grain 10",
+     "weight": 1,
+     "count": 39,
+     "drawingBytes": 3783,
+     "file": "Grain 10.svg"
+    },
+    {
+     "name": "Grain 11",
+     "weight": 1,
+     "count": 39,
+     "drawingBytes": 3783,
+     "file": "Grain 11.svg"
+    },
+    {
+     "name": "Grain 12",
+     "weight": 1,
+     "count": 49,
+     "drawingBytes": 3783,
+     "file": "Grain 12.svg"
+    },
+    {
+     "name": "Grain 2",
+     "weight": 1,
+     "count": 47,
+     "drawingBytes": 3781,
+     "file": "Grain 2.svg"
+    },
+    {
+     "name": "Grain 3",
+     "weight": 1,
+     "count": 48,
+     "drawingBytes": 3780,
+     "file": "Grain 3.svg"
+    },
+    {
+     "name": "Grain 4",
+     "weight": 1,
+     "count": 48,
+     "drawingBytes": 3782,
+     "file": "Grain 4.svg"
+    },
+    {
+     "name": "Grain 5",
+     "weight": 1,
+     "count": 43,
+     "drawingBytes": 3784,
+     "file": "Grain 5.svg"
+    },
+    {
+     "name": "Grain 6",
+     "weight": 1,
+     "count": 43,
+     "drawingBytes": 3786,
+     "file": "Grain 6.svg"
+    },
+    {
+     "name": "Grain 7",
+     "weight": 1,
+     "count": 35,
+     "drawingBytes": 3785,
+     "file": "Grain 7.svg"
+    },
+    {
+     "name": "Grain 8",
+     "weight": 1,
+     "count": 46,
+     "drawingBytes": 3782,
+     "file": "Grain 8.svg"
+    },
+    {
+     "name": "Grain 9",
+     "weight": 1,
+     "count": 44,
+     "drawingBytes": 3785,
+     "file": "Grain 9.svg"
+    }
+   ]
+  },
+  {
+   "name": "Background",
+   "pieces": [
+    {
+     "name": "Dusk",
+     "weight": 25,
+     "count": 132,
+     "drawingBytes": 243,
+     "file": "Dusk#25.svg"
+    },
+    {
+     "name": "Ember",
+     "weight": 15,
+     "count": 80,
+     "drawingBytes": 243,
+     "file": "Ember#15.svg"
+    },
+    {
+     "name": "Midnight",
+     "weight": 30,
+     "count": 158,
+     "drawingBytes": 243,
+     "file": "Midnight#30.svg"
+    },
+    {
+     "name": "Moss",
+     "weight": 20,
+     "count": 91,
+     "drawingBytes": 243,
+     "file": "Moss#20.svg"
+    },
+    {
+     "name": "Static",
+     "weight": 10,
+     "count": 51,
+     "drawingBytes": 2706,
+     "file": "Static#10.svg"
+    }
+   ]
+  },
+  {
+   "name": "Body",
+   "pieces": [
+    {
+     "name": "Hoodie",
+     "weight": 35,
+     "count": 187,
+     "drawingBytes": 327,
+     "file": "Hoodie#35.svg"
+    },
+    {
+     "name": "Jacket",
+     "weight": 30,
+     "count": 158,
+     "drawingBytes": 360,
+     "file": "Jacket#30.svg"
+    },
+    {
+     "name": "Plate Armor",
+     "weight": 15,
+     "count": 75,
+     "drawingBytes": 329,
+     "file": "Plate Armor#15.svg"
+    },
+    {
+     "name": "Suit",
+     "weight": 20,
+     "count": 92,
+     "drawingBytes": 315,
+     "file": "Suit#20.svg"
+    }
+   ]
+  },
+  {
+   "name": "Head",
+   "pieces": [
+    {
+     "name": "Boxy",
+     "weight": 30,
+     "count": 148,
+     "drawingBytes": 127,
+     "file": "Boxy#30.svg"
+    },
+    {
+     "name": "Hex",
+     "weight": 10,
+     "count": 51,
+     "drawingBytes": 138,
+     "file": "Hex#10.svg"
+    },
+    {
+     "name": "Round",
+     "weight": 40,
+     "count": 226,
+     "drawingBytes": 106,
+     "file": "Round#40.svg"
+    },
+    {
+     "name": "Tall",
+     "weight": 20,
+     "count": 87,
+     "drawingBytes": 127,
+     "file": "Tall#20.svg"
+    }
+   ]
+  },
+  {
+   "name": "Eyes",
+   "pieces": [
+    {
+     "name": "Dots",
+     "weight": 35,
+     "count": 186,
+     "drawingBytes": 119,
+     "file": "Dots#35.svg"
+    },
+    {
+     "name": "Pixel",
+     "weight": 8,
+     "count": 41,
+     "drawingBytes": 334,
+     "file": "Pixel#8.png"
+    },
+    {
+     "name": "Qubit",
+     "weight": 12,
+     "count": 62,
+     "drawingBytes": 459,
+     "file": "Qubit#12.svg"
+    },
+    {
+     "name": "Slits",
+     "weight": 20,
+     "count": 110,
+     "drawingBytes": 161,
+     "file": "Slits#20.svg"
+    },
+    {
+     "name": "Visor",
+     "weight": 25,
+     "count": 113,
+     "drawingBytes": 126,
+     "file": "Visor#25.svg"
+    }
+   ]
+  },
+  {
+   "name": "Mouth",
+   "pieces": [
+    {
+     "name": "Flat",
+     "weight": 35,
+     "count": 184,
+     "drawingBytes": 90,
+     "file": "Flat#35.svg"
+    },
+    {
+     "name": "Grill",
+     "weight": 15,
+     "count": 69,
+     "drawingBytes": 355,
+     "file": "Grill#15.svg"
+    },
+    {
+     "name": "Open",
+     "weight": 20,
+     "count": 93,
+     "drawingBytes": 139,
+     "file": "Open#20.svg"
+    },
+    {
+     "name": "Smile",
+     "weight": 30,
+     "count": 166,
+     "drawingBytes": 128,
+     "file": "Smile#30.svg"
+    }
+   ]
+  },
+  {
+   "name": "Headwear",
+   "pieces": [
+    {
+     "name": "Antenna",
+     "weight": 25,
+     "count": 128,
+     "drawingBytes": 181,
+     "file": "Antenna#25.svg"
+    },
+    {
+     "name": "Cap",
+     "weight": 15,
+     "count": 72,
+     "drawingBytes": 232,
+     "file": "Cap#15.svg"
+    },
+    {
+     "name": "Crown",
+     "weight": 8,
+     "count": 41,
+     "drawingBytes": 146,
+     "file": "Crown#8.svg"
+    },
+    {
+     "name": "Halo",
+     "weight": 12,
+     "count": 66,
+     "drawingBytes": 113,
+     "file": "Halo#12.svg"
+    },
+    {
+     "name": "None",
+     "weight": 40,
+     "count": 205,
+     "drawingBytes": 21,
+     "file": "None#40.svg"
+    }
+   ]
+  }
+ ],
+ "rules": [
+  [
+   "Headwear/Halo",
+   "Eyes/Visor"
+  ],
+  [
+   "Headwear/Cap",
+   "Head/Tall"
+  ]
+ ],
+ "combinations": [
+  [
+   "Grain 4",
+   "Midnight",
+   "Hoodie",
+   "Tall",
+   "Visor",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 3",
+   "Ember",
+   "Jacket",
+   "Round",
+   "Qubit",
+   "Smile",
+   "Cap"
+  ],
+  [
+   "Grain 2",
+   "Dusk",
+   "Jacket",
+   "Round",
+   "Dots",
+   "Open",
+   "Cap"
+  ],
+  [
+   "Grain 6",
+   "Midnight",
+   "Suit",
+   "Boxy",
+   "Dots",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 8",
+   "Moss",
+   "Jacket",
+   "Tall",
+   "Dots",
+   "Smile",
+   "Halo"
+  ],
+  [
+   "Grain 9",
+   "Moss",
+   "Hoodie",
+   "Round",
+   "Dots",
+   "Open",
+   "Antenna"
+  ],
+  [
+   "Grain 2",
+   "Dusk",
+   "Suit",
+   "Tall",
+   "Dots",
+   "Flat",
+   "Halo"
+  ],
+  [
+   "Grain 9",
+   "Dusk",
+   "Suit",
+   "Tall",
+   "Dots",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 2",
+   "Ember",
+   "Jacket",
+   "Round",
+   "Dots",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 10",
+   "Moss",
+   "Jacket",
+   "Round",
+   "Visor",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 9",
+   "Dusk",
+   "Jacket",
+   "Tall",
+   "Dots",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 9",
+   "Midnight",
+   "Jacket",
+   "Round",
+   "Pixel",
+   "Flat",
+   "Halo"
+  ],
+  [
+   "Grain 9",
+   "Static",
+   "Hoodie",
+   "Tall",
+   "Dots",
+   "Open",
+   "Antenna"
+  ],
+  [
+   "Grain 3",
+   "Midnight",
+   "Plate Armor",
+   "Boxy",
+   "Dots",
+   "Flat",
+   "Crown"
+  ],
+  [
+   "Grain 4",
+   "Moss",
+   "Plate Armor",
+   "Tall",
+   "Dots",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 7",
+   "Midnight",
+   "Plate Armor",
+   "Hex",
+   "Dots",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 10",
+   "Moss",
+   "Hoodie",
+   "Tall",
+   "Slits",
+   "Flat",
+   "Crown"
+  ],
+  [
+   "Grain 6",
+   "Midnight",
+   "Plate Armor",
+   "Round",
+   "Dots",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 12",
+   "Dusk",
+   "Plate Armor",
+   "Round",
+   "Dots",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 6",
+   "Midnight",
+   "Hoodie",
+   "Boxy",
+   "Pixel",
+   "Open",
+   "Halo"
+  ],
+  [
+   "Grain 1",
+   "Ember",
+   "Hoodie",
+   "Round",
+   "Qubit",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 12",
+   "Moss",
+   "Plate Armor",
+   "Hex",
+   "Visor",
+   "Grill",
+   "Cap"
+  ],
+  [
+   "Grain 3",
+   "Dusk",
+   "Plate Armor",
+   "Hex",
+   "Pixel",
+   "Flat",
+   "Crown"
+  ],
+  [
+   "Grain 10",
+   "Dusk",
+   "Jacket",
+   "Round",
+   "Slits",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 5",
+   "Dusk",
+   "Hoodie",
+   "Boxy",
+   "Slits",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 2",
+   "Midnight",
+   "Suit",
+   "Boxy",
+   "Dots",
+   "Open",
+   "None"
+  ],
+  [
+   "Grain 7",
+   "Moss",
+   "Plate Armor",
+   "Round",
+   "Visor",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 11",
+   "Dusk",
+   "Jacket",
+   "Boxy",
+   "Dots",
+   "Flat",
+   "Cap"
+  ],
+  [
+   "Grain 5",
+   "Moss",
+   "Suit",
+   "Round",
+   "Dots",
+   "Open",
+   "Crown"
+  ],
+  [
+   "Grain 4",
+   "Dusk",
+   "Plate Armor",
+   "Round",
+   "Dots",
+   "Flat",
+   "Halo"
+  ],
+  [
+   "Grain 6",
+   "Static",
+   "Hoodie",
+   "Boxy",
+   "Slits",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 6",
+   "Midnight",
+   "Hoodie",
+   "Round",
+   "Dots",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 6",
+   "Moss",
+   "Jacket",
+   "Tall",
+   "Qubit",
+   "Open",
+   "None"
+  ],
+  [
+   "Grain 9",
+   "Static",
+   "Jacket",
+   "Round",
+   "Qubit",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 3",
+   "Ember",
+   "Hoodie",
+   "Round",
+   "Visor",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 10",
+   "Dusk",
+   "Hoodie",
+   "Hex",
+   "Slits",
+   "Flat",
+   "Halo"
+  ],
+  [
+   "Grain 4",
+   "Moss",
+   "Jacket",
+   "Tall",
+   "Visor",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 10",
+   "Moss",
+   "Suit",
+   "Boxy",
+   "Slits",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 7",
+   "Midnight",
+   "Hoodie",
+   "Tall",
+   "Visor",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 10",
+   "Dusk",
+   "Jacket",
+   "Round",
+   "Qubit",
+   "Smile",
+   "Cap"
+  ],
+  [
+   "Grain 9",
+   "Ember",
+   "Suit",
+   "Boxy",
+   "Qubit",
+   "Open",
+   "None"
+  ],
+  [
+   "Grain 6",
+   "Dusk",
+   "Suit",
+   "Round",
+   "Dots",
+   "Smile",
+   "Cap"
+  ],
+  [
+   "Grain 1",
+   "Moss",
+   "Jacket",
+   "Round",
+   "Dots",
+   "Smile",
+   "Crown"
+  ],
+  [
+   "Grain 6",
+   "Ember",
+   "Hoodie",
+   "Hex",
+   "Dots",
+   "Open",
+   "Antenna"
+  ],
+  [
+   "Grain 1",
+   "Midnight",
+   "Jacket",
+   "Round",
+   "Slits",
+   "Flat",
+   "Halo"
+  ],
+  [
+   "Grain 8",
+   "Static",
+   "Jacket",
+   "Round",
+   "Slits",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 4",
+   "Midnight",
+   "Suit",
+   "Tall",
+   "Slits",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 2",
+   "Dusk",
+   "Jacket",
+   "Round",
+   "Dots",
+   "Flat",
+   "Crown"
+  ],
+  [
+   "Grain 11",
+   "Dusk",
+   "Plate Armor",
+   "Hex",
+   "Qubit",
+   "Smile",
+   "Cap"
+  ],
+  [
+   "Grain 5",
+   "Moss",
+   "Hoodie",
+   "Boxy",
+   "Slits",
+   "Smile",
+   "Halo"
+  ],
+  [
+   "Grain 5",
+   "Midnight",
+   "Plate Armor",
+   "Round",
+   "Dots",
+   "Open",
+   "Cap"
+  ],
+  [
+   "Grain 9",
+   "Dusk",
+   "Suit",
+   "Round",
+   "Dots",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 10",
+   "Dusk",
+   "Hoodie",
+   "Tall",
+   "Slits",
+   "Flat",
+   "Halo"
+  ],
+  [
+   "Grain 4",
+   "Static",
+   "Suit",
+   "Boxy",
+   "Slits",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 9",
+   "Midnight",
+   "Jacket",
+   "Round",
+   "Qubit",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 8",
+   "Moss",
+   "Suit",
+   "Round",
+   "Visor",
+   "Grill",
+   "None"
+  ],
+  [
+   "Grain 12",
+   "Moss",
+   "Suit",
+   "Round",
+   "Visor",
+   "Open",
+   "Cap"
+  ],
+  [
+   "Grain 2",
+   "Midnight",
+   "Jacket",
+   "Boxy",
+   "Dots",
+   "Open",
+   "Cap"
+  ],
+  [
+   "Grain 9",
+   "Midnight",
+   "Suit",
+   "Round",
+   "Visor",
+   "Smile",
+   "Cap"
+  ],
+  [
+   "Grain 4",
+   "Midnight",
+   "Jacket",
+   "Hex",
+   "Dots",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 2",
+   "Moss",
+   "Jacket",
+   "Round",
+   "Pixel",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 12",
+   "Moss",
+   "Hoodie",
+   "Tall",
+   "Dots",
+   "Flat",
+   "Crown"
+  ],
+  [
+   "Grain 2",
+   "Ember",
+   "Plate Armor",
+   "Round",
+   "Dots",
+   "Smile",
+   "Halo"
+  ],
+  [
+   "Grain 6",
+   "Midnight",
+   "Suit",
+   "Boxy",
+   "Qubit",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 9",
+   "Moss",
+   "Hoodie",
+   "Boxy",
+   "Qubit",
+   "Open",
+   "Antenna"
+  ],
+  [
+   "Grain 12",
+   "Moss",
+   "Suit",
+   "Tall",
+   "Visor",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 2",
+   "Moss",
+   "Plate Armor",
+   "Round",
+   "Qubit",
+   "Grill",
+   "Antenna"
+  ],
+  [
+   "Grain 6",
+   "Moss",
+   "Hoodie",
+   "Tall",
+   "Slits",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 2",
+   "Midnight",
+   "Hoodie",
+   "Round",
+   "Dots",
+   "Grill",
+   "Antenna"
+  ],
+  [
+   "Grain 3",
+   "Midnight",
+   "Hoodie",
+   "Round",
+   "Visor",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 10",
+   "Midnight",
+   "Hoodie",
+   "Hex",
+   "Dots",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 6",
+   "Dusk",
+   "Plate Armor",
+   "Round",
+   "Slits",
+   "Smile",
+   "Halo"
+  ],
+  [
+   "Grain 8",
+   "Ember",
+   "Suit",
+   "Round",
+   "Dots",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 6",
+   "Static",
+   "Jacket",
+   "Round",
+   "Dots",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 11",
+   "Midnight",
+   "Suit",
+   "Hex",
+   "Slits",
+   "Open",
+   "Antenna"
+  ],
+  [
+   "Grain 1",
+   "Dusk",
+   "Hoodie",
+   "Round",
+   "Visor",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 6",
+   "Midnight",
+   "Suit",
+   "Round",
+   "Pixel",
+   "Smile",
+   "Cap"
+  ],
+  [
+   "Grain 11",
+   "Dusk",
+   "Hoodie",
+   "Boxy",
+   "Dots",
+   "Smile",
+   "Crown"
+  ],
+  [
+   "Grain 9",
+   "Dusk",
+   "Suit",
+   "Round",
+   "Slits",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 6",
+   "Dusk",
+   "Jacket",
+   "Round",
+   "Pixel",
+   "Flat",
+   "Crown"
+  ],
+  [
+   "Grain 5",
+   "Midnight",
+   "Hoodie",
+   "Boxy",
+   "Dots",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 12",
+   "Moss",
+   "Hoodie",
+   "Round",
+   "Qubit",
+   "Smile",
+   "Cap"
+  ],
+  [
+   "Grain 4",
+   "Midnight",
+   "Suit",
+   "Round",
+   "Pixel",
+   "Open",
+   "Halo"
+  ],
+  [
+   "Grain 4",
+   "Dusk",
+   "Hoodie",
+   "Boxy",
+   "Pixel",
+   "Flat",
+   "Cap"
+  ],
+  [
+   "Grain 2",
+   "Dusk",
+   "Suit",
+   "Round",
+   "Qubit",
+   "Grill",
+   "Antenna"
+  ],
+  [
+   "Grain 2",
+   "Dusk",
+   "Plate Armor",
+   "Round",
+   "Pixel",
+   "Grill",
+   "Cap"
+  ],
+  [
+   "Grain 10",
+   "Midnight",
+   "Hoodie",
+   "Tall",
+   "Dots",
+   "Grill",
+   "None"
+  ],
+  [
+   "Grain 10",
+   "Ember",
+   "Jacket",
+   "Tall",
+   "Dots",
+   "Open",
+   "Crown"
+  ],
+  [
+   "Grain 11",
+   "Midnight",
+   "Jacket",
+   "Round",
+   "Slits",
+   "Flat",
+   "Cap"
+  ],
+  [
+   "Grain 4",
+   "Ember",
+   "Jacket",
+   "Round",
+   "Dots",
+   "Flat",
+   "Halo"
+  ],
+  [
+   "Grain 8",
+   "Ember",
+   "Hoodie",
+   "Round",
+   "Visor",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 5",
+   "Dusk",
+   "Suit",
+   "Hex",
+   "Dots",
+   "Open",
+   "None"
+  ],
+  [
+   "Grain 5",
+   "Midnight",
+   "Hoodie",
+   "Boxy",
+   "Qubit",
+   "Open",
+   "None"
+  ],
+  [
+   "Grain 10",
+   "Ember",
+   "Hoodie",
+   "Hex",
+   "Pixel",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 3",
+   "Midnight",
+   "Plate Armor",
+   "Boxy",
+   "Visor",
+   "Open",
+   "None"
+  ],
+  [
+   "Grain 10",
+   "Ember",
+   "Jacket",
+   "Boxy",
+   "Dots",
+   "Smile",
+   "Cap"
+  ],
+  [
+   "Grain 7",
+   "Ember",
+   "Jacket",
+   "Tall",
+   "Visor",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 2",
+   "Dusk",
+   "Jacket",
+   "Round",
+   "Qubit",
+   "Grill",
+   "Cap"
+  ],
+  [
+   "Grain 12",
+   "Moss",
+   "Suit",
+   "Boxy",
+   "Slits",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 7",
+   "Ember",
+   "Jacket",
+   "Boxy",
+   "Dots",
+   "Smile",
+   "Crown"
+  ],
+  [
+   "Grain 2",
+   "Ember",
+   "Hoodie",
+   "Boxy",
+   "Dots",
+   "Open",
+   "Antenna"
+  ],
+  [
+   "Grain 4",
+   "Dusk",
+   "Hoodie",
+   "Boxy",
+   "Dots",
+   "Flat",
+   "Halo"
+  ],
+  [
+   "Grain 9",
+   "Moss",
+   "Jacket",
+   "Boxy",
+   "Dots",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 4",
+   "Midnight",
+   "Hoodie",
+   "Hex",
+   "Pixel",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 8",
+   "Midnight",
+   "Plate Armor",
+   "Hex",
+   "Visor",
+   "Open",
+   "Cap"
+  ],
+  [
+   "Grain 6",
+   "Ember",
+   "Hoodie",
+   "Boxy",
+   "Dots",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 4",
+   "Dusk",
+   "Jacket",
+   "Round",
+   "Dots",
+   "Smile",
+   "Cap"
+  ],
+  [
+   "Grain 9",
+   "Midnight",
+   "Jacket",
+   "Boxy",
+   "Visor",
+   "Open",
+   "Antenna"
+  ],
+  [
+   "Grain 7",
+   "Ember",
+   "Suit",
+   "Round",
+   "Dots",
+   "Grill",
+   "None"
+  ],
+  [
+   "Grain 8",
+   "Dusk",
+   "Hoodie",
+   "Tall",
+   "Pixel",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 2",
+   "Dusk",
+   "Suit",
+   "Round",
+   "Visor",
+   "Open",
+   "None"
+  ],
+  [
+   "Grain 9",
+   "Moss",
+   "Suit",
+   "Boxy",
+   "Slits",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 6",
+   "Ember",
+   "Suit",
+   "Tall",
+   "Dots",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 7",
+   "Dusk",
+   "Hoodie",
+   "Round",
+   "Dots",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 8",
+   "Midnight",
+   "Hoodie",
+   "Round",
+   "Visor",
+   "Flat",
+   "Cap"
+  ],
+  [
+   "Grain 7",
+   "Dusk",
+   "Jacket",
+   "Boxy",
+   "Slits",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 11",
+   "Static",
+   "Jacket",
+   "Hex",
+   "Qubit",
+   "Grill",
+   "Antenna"
+  ],
+  [
+   "Grain 1",
+   "Dusk",
+   "Hoodie",
+   "Boxy",
+   "Qubit",
+   "Open",
+   "None"
+  ],
+  [
+   "Grain 10",
+   "Static",
+   "Jacket",
+   "Boxy",
+   "Dots",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 6",
+   "Midnight",
+   "Hoodie",
+   "Hex",
+   "Slits",
+   "Grill",
+   "None"
+  ],
+  [
+   "Grain 4",
+   "Midnight",
+   "Hoodie",
+   "Round",
+   "Visor",
+   "Open",
+   "None"
+  ],
+  [
+   "Grain 12",
+   "Dusk",
+   "Jacket",
+   "Round",
+   "Qubit",
+   "Open",
+   "Halo"
+  ],
+  [
+   "Grain 1",
+   "Moss",
+   "Suit",
+   "Boxy",
+   "Qubit",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 12",
+   "Dusk",
+   "Suit",
+   "Round",
+   "Dots",
+   "Open",
+   "Crown"
+  ],
+  [
+   "Grain 3",
+   "Midnight",
+   "Hoodie",
+   "Round",
+   "Dots",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 8",
+   "Ember",
+   "Hoodie",
+   "Round",
+   "Pixel",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 2",
+   "Static",
+   "Hoodie",
+   "Boxy",
+   "Slits",
+   "Grill",
+   "None"
+  ],
+  [
+   "Grain 11",
+   "Ember",
+   "Hoodie",
+   "Round",
+   "Slits",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 2",
+   "Midnight",
+   "Jacket",
+   "Hex",
+   "Dots",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 6",
+   "Ember",
+   "Hoodie",
+   "Tall",
+   "Dots",
+   "Open",
+   "None"
+  ],
+  [
+   "Grain 2",
+   "Dusk",
+   "Suit",
+   "Boxy",
+   "Visor",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 11",
+   "Ember",
+   "Plate Armor",
+   "Round",
+   "Pixel",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 12",
+   "Ember",
+   "Jacket",
+   "Round",
+   "Slits",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 8",
+   "Dusk",
+   "Jacket",
+   "Round",
+   "Visor",
+   "Smile",
+   "Cap"
+  ],
+  [
+   "Grain 5",
+   "Dusk",
+   "Hoodie",
+   "Boxy",
+   "Dots",
+   "Grill",
+   "None"
+  ],
+  [
+   "Grain 12",
+   "Midnight",
+   "Hoodie",
+   "Tall",
+   "Pixel",
+   "Grill",
+   "None"
+  ],
+  [
+   "Grain 6",
+   "Moss",
+   "Jacket",
+   "Round",
+   "Qubit",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 8",
+   "Moss",
+   "Hoodie",
+   "Round",
+   "Dots",
+   "Flat",
+   "Cap"
+  ],
+  [
+   "Grain 5",
+   "Midnight",
+   "Suit",
+   "Boxy",
+   "Slits",
+   "Grill",
+   "None"
+  ],
+  [
+   "Grain 6",
+   "Moss",
+   "Suit",
+   "Round",
+   "Slits",
+   "Flat",
+   "Halo"
+  ],
+  [
+   "Grain 5",
+   "Ember",
+   "Jacket",
+   "Round",
+   "Dots",
+   "Grill",
+   "Halo"
+  ],
+  [
+   "Grain 4",
+   "Static",
+   "Jacket",
+   "Round",
+   "Visor",
+   "Open",
+   "None"
+  ],
+  [
+   "Grain 5",
+   "Midnight",
+   "Jacket",
+   "Round",
+   "Slits",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 6",
+   "Midnight",
+   "Hoodie",
+   "Round",
+   "Slits",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 7",
+   "Dusk",
+   "Hoodie",
+   "Boxy",
+   "Visor",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 7",
+   "Midnight",
+   "Suit",
+   "Boxy",
+   "Slits",
+   "Flat",
+   "Halo"
+  ],
+  [
+   "Grain 7",
+   "Dusk",
+   "Hoodie",
+   "Round",
+   "Visor",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 10",
+   "Midnight",
+   "Suit",
+   "Boxy",
+   "Visor",
+   "Grill",
+   "Cap"
+  ],
+  [
+   "Grain 8",
+   "Dusk",
+   "Jacket",
+   "Hex",
+   "Dots",
+   "Grill",
+   "Halo"
+  ],
+  [
+   "Grain 10",
+   "Ember",
+   "Jacket",
+   "Round",
+   "Dots",
+   "Flat",
+   "Halo"
+  ],
+  [
+   "Grain 12",
+   "Static",
+   "Plate Armor",
+   "Boxy",
+   "Pixel",
+   "Open",
+   "Antenna"
+  ],
+  [
+   "Grain 1",
+   "Dusk",
+   "Hoodie",
+   "Round",
+   "Pixel",
+   "Grill",
+   "Antenna"
+  ],
+  [
+   "Grain 4",
+   "Dusk",
+   "Suit",
+   "Round",
+   "Slits",
+   "Grill",
+   "None"
+  ],
+  [
+   "Grain 5",
+   "Ember",
+   "Suit",
+   "Hex",
+   "Slits",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 9",
+   "Midnight",
+   "Jacket",
+   "Tall",
+   "Dots",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 8",
+   "Static",
+   "Jacket",
+   "Round",
+   "Dots",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 12",
+   "Moss",
+   "Jacket",
+   "Boxy",
+   "Dots",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 1",
+   "Dusk",
+   "Jacket",
+   "Round",
+   "Slits",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 9",
+   "Midnight",
+   "Plate Armor",
+   "Hex",
+   "Dots",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 3",
+   "Dusk",
+   "Suit",
+   "Boxy",
+   "Pixel",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 9",
+   "Midnight",
+   "Hoodie",
+   "Round",
+   "Slits",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 5",
+   "Midnight",
+   "Plate Armor",
+   "Boxy",
+   "Visor",
+   "Smile",
+   "Cap"
+  ],
+  [
+   "Grain 12",
+   "Static",
+   "Hoodie",
+   "Round",
+   "Visor",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 3",
+   "Dusk",
+   "Hoodie",
+   "Round",
+   "Slits",
+   "Open",
+   "None"
+  ],
+  [
+   "Grain 7",
+   "Dusk",
+   "Hoodie",
+   "Tall",
+   "Visor",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 3",
+   "Moss",
+   "Hoodie",
+   "Boxy",
+   "Slits",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 10",
+   "Moss",
+   "Plate Armor",
+   "Round",
+   "Slits",
+   "Flat",
+   "Cap"
+  ],
+  [
+   "Grain 7",
+   "Midnight",
+   "Jacket",
+   "Boxy",
+   "Dots",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 10",
+   "Midnight",
+   "Hoodie",
+   "Boxy",
+   "Qubit",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 9",
+   "Ember",
+   "Jacket",
+   "Round",
+   "Dots",
+   "Open",
+   "None"
+  ],
+  [
+   "Grain 1",
+   "Midnight",
+   "Hoodie",
+   "Round",
+   "Dots",
+   "Grill",
+   "Halo"
+  ],
+  [
+   "Grain 7",
+   "Dusk",
+   "Hoodie",
+   "Tall",
+   "Visor",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 11",
+   "Static",
+   "Jacket",
+   "Boxy",
+   "Dots",
+   "Open",
+   "Halo"
+  ],
+  [
+   "Grain 4",
+   "Static",
+   "Suit",
+   "Round",
+   "Qubit",
+   "Smile",
+   "Cap"
+  ],
+  [
+   "Grain 8",
+   "Ember",
+   "Jacket",
+   "Round",
+   "Dots",
+   "Grill",
+   "Antenna"
+  ],
+  [
+   "Grain 8",
+   "Midnight",
+   "Hoodie",
+   "Boxy",
+   "Visor",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 3",
+   "Midnight",
+   "Hoodie",
+   "Hex",
+   "Qubit",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 1",
+   "Midnight",
+   "Hoodie",
+   "Round",
+   "Visor",
+   "Smile",
+   "Crown"
+  ],
+  [
+   "Grain 10",
+   "Moss",
+   "Jacket",
+   "Round",
+   "Visor",
+   "Smile",
+   "Cap"
+  ],
+  [
+   "Grain 2",
+   "Moss",
+   "Jacket",
+   "Round",
+   "Dots",
+   "Flat",
+   "Halo"
+  ],
+  [
+   "Grain 12",
+   "Ember",
+   "Hoodie",
+   "Round",
+   "Qubit",
+   "Open",
+   "Antenna"
+  ],
+  [
+   "Grain 2",
+   "Ember",
+   "Hoodie",
+   "Round",
+   "Slits",
+   "Open",
+   "None"
+  ],
+  [
+   "Grain 4",
+   "Dusk",
+   "Hoodie",
+   "Round",
+   "Visor",
+   "Open",
+   "Antenna"
+  ],
+  [
+   "Grain 11",
+   "Midnight",
+   "Jacket",
+   "Round",
+   "Dots",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 7",
+   "Static",
+   "Suit",
+   "Round",
+   "Qubit",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 9",
+   "Static",
+   "Plate Armor",
+   "Boxy",
+   "Slits",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 5",
+   "Moss",
+   "Hoodie",
+   "Tall",
+   "Slits",
+   "Open",
+   "Halo"
+  ],
+  [
+   "Grain 7",
+   "Midnight",
+   "Plate Armor",
+   "Round",
+   "Dots",
+   "Grill",
+   "Cap"
+  ],
+  [
+   "Grain 6",
+   "Static",
+   "Plate Armor",
+   "Tall",
+   "Visor",
+   "Open",
+   "None"
+  ],
+  [
+   "Grain 1",
+   "Ember",
+   "Jacket",
+   "Tall",
+   "Pixel",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 10",
+   "Moss",
+   "Suit",
+   "Round",
+   "Dots",
+   "Grill",
+   "Crown"
+  ],
+  [
+   "Grain 12",
+   "Midnight",
+   "Jacket",
+   "Hex",
+   "Slits",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 3",
+   "Moss",
+   "Jacket",
+   "Round",
+   "Slits",
+   "Open",
+   "Antenna"
+  ],
+  [
+   "Grain 5",
+   "Moss",
+   "Plate Armor",
+   "Tall",
+   "Qubit",
+   "Open",
+   "None"
+  ],
+  [
+   "Grain 6",
+   "Static",
+   "Hoodie",
+   "Round",
+   "Dots",
+   "Open",
+   "None"
+  ],
+  [
+   "Grain 9",
+   "Dusk",
+   "Hoodie",
+   "Round",
+   "Visor",
+   "Grill",
+   "None"
+  ],
+  [
+   "Grain 12",
+   "Static",
+   "Jacket",
+   "Hex",
+   "Visor",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 9",
+   "Midnight",
+   "Suit",
+   "Hex",
+   "Visor",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 4",
+   "Dusk",
+   "Plate Armor",
+   "Boxy",
+   "Visor",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 12",
+   "Midnight",
+   "Jacket",
+   "Boxy",
+   "Dots",
+   "Open",
+   "Crown"
+  ],
+  [
+   "Grain 7",
+   "Dusk",
+   "Hoodie",
+   "Round",
+   "Dots",
+   "Grill",
+   "Halo"
+  ],
+  [
+   "Grain 11",
+   "Ember",
+   "Plate Armor",
+   "Tall",
+   "Qubit",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 10",
+   "Dusk",
+   "Hoodie",
+   "Round",
+   "Dots",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 9",
+   "Ember",
+   "Hoodie",
+   "Tall",
+   "Dots",
+   "Open",
+   "None"
+  ],
+  [
+   "Grain 11",
+   "Static",
+   "Jacket",
+   "Round",
+   "Dots",
+   "Smile",
+   "Halo"
+  ],
+  [
+   "Grain 2",
+   "Moss",
+   "Hoodie",
+   "Round",
+   "Slits",
+   "Flat",
+   "Halo"
+  ],
+  [
+   "Grain 4",
+   "Static",
+   "Jacket",
+   "Tall",
+   "Visor",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 9",
+   "Midnight",
+   "Suit",
+   "Round",
+   "Qubit",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 6",
+   "Ember",
+   "Jacket",
+   "Tall",
+   "Dots",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 8",
+   "Static",
+   "Plate Armor",
+   "Round",
+   "Qubit",
+   "Smile",
+   "Cap"
+  ],
+  [
+   "Grain 7",
+   "Static",
+   "Hoodie",
+   "Round",
+   "Visor",
+   "Open",
+   "Cap"
+  ],
+  [
+   "Grain 10",
+   "Moss",
+   "Hoodie",
+   "Tall",
+   "Visor",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 6",
+   "Midnight",
+   "Hoodie",
+   "Hex",
+   "Visor",
+   "Flat",
+   "Cap"
+  ],
+  [
+   "Grain 12",
+   "Midnight",
+   "Hoodie",
+   "Boxy",
+   "Dots",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 12",
+   "Ember",
+   "Hoodie",
+   "Boxy",
+   "Visor",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 5",
+   "Ember",
+   "Jacket",
+   "Tall",
+   "Dots",
+   "Smile",
+   "Crown"
+  ],
+  [
+   "Grain 11",
+   "Midnight",
+   "Jacket",
+   "Round",
+   "Dots",
+   "Grill",
+   "Antenna"
+  ],
+  [
+   "Grain 1",
+   "Ember",
+   "Hoodie",
+   "Hex",
+   "Dots",
+   "Flat",
+   "Cap"
+  ],
+  [
+   "Grain 7",
+   "Dusk",
+   "Hoodie",
+   "Tall",
+   "Dots",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 2",
+   "Ember",
+   "Hoodie",
+   "Round",
+   "Visor",
+   "Grill",
+   "Antenna"
+  ],
+  [
+   "Grain 4",
+   "Dusk",
+   "Hoodie",
+   "Boxy",
+   "Visor",
+   "Grill",
+   "None"
+  ],
+  [
+   "Grain 8",
+   "Dusk",
+   "Plate Armor",
+   "Round",
+   "Visor",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 11",
+   "Moss",
+   "Hoodie",
+   "Round",
+   "Slits",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 12",
+   "Midnight",
+   "Plate Armor",
+   "Round",
+   "Visor",
+   "Smile",
+   "Crown"
+  ],
+  [
+   "Grain 10",
+   "Midnight",
+   "Suit",
+   "Boxy",
+   "Dots",
+   "Smile",
+   "Cap"
+  ],
+  [
+   "Grain 8",
+   "Midnight",
+   "Jacket",
+   "Tall",
+   "Visor",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 7",
+   "Dusk",
+   "Jacket",
+   "Round",
+   "Dots",
+   "Open",
+   "None"
+  ],
+  [
+   "Grain 5",
+   "Dusk",
+   "Hoodie",
+   "Round",
+   "Dots",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 11",
+   "Ember",
+   "Hoodie",
+   "Boxy",
+   "Dots",
+   "Grill",
+   "Antenna"
+  ],
+  [
+   "Grain 3",
+   "Midnight",
+   "Jacket",
+   "Round",
+   "Visor",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 8",
+   "Ember",
+   "Plate Armor",
+   "Tall",
+   "Dots",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 2",
+   "Dusk",
+   "Plate Armor",
+   "Hex",
+   "Qubit",
+   "Grill",
+   "Cap"
+  ],
+  [
+   "Grain 11",
+   "Moss",
+   "Jacket",
+   "Boxy",
+   "Dots",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 8",
+   "Midnight",
+   "Hoodie",
+   "Hex",
+   "Visor",
+   "Open",
+   "Cap"
+  ],
+  [
+   "Grain 9",
+   "Ember",
+   "Hoodie",
+   "Round",
+   "Visor",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 12",
+   "Ember",
+   "Suit",
+   "Boxy",
+   "Slits",
+   "Flat",
+   "Halo"
+  ],
+  [
+   "Grain 9",
+   "Ember",
+   "Suit",
+   "Boxy",
+   "Dots",
+   "Flat",
+   "Halo"
+  ],
+  [
+   "Grain 3",
+   "Dusk",
+   "Plate Armor",
+   "Round",
+   "Qubit",
+   "Grill",
+   "Antenna"
+  ],
+  [
+   "Grain 1",
+   "Midnight",
+   "Hoodie",
+   "Boxy",
+   "Dots",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 9",
+   "Dusk",
+   "Plate Armor",
+   "Boxy",
+   "Dots",
+   "Grill",
+   "Halo"
+  ],
+  [
+   "Grain 1",
+   "Midnight",
+   "Jacket",
+   "Round",
+   "Dots",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 3",
+   "Ember",
+   "Hoodie",
+   "Round",
+   "Dots",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 4",
+   "Midnight",
+   "Hoodie",
+   "Tall",
+   "Dots",
+   "Grill",
+   "None"
+  ],
+  [
+   "Grain 7",
+   "Moss",
+   "Hoodie",
+   "Tall",
+   "Visor",
+   "Open",
+   "None"
+  ],
+  [
+   "Grain 5",
+   "Ember",
+   "Jacket",
+   "Round",
+   "Visor",
+   "Grill",
+   "None"
+  ],
+  [
+   "Grain 1",
+   "Static",
+   "Plate Armor",
+   "Round",
+   "Slits",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 5",
+   "Midnight",
+   "Jacket",
+   "Boxy",
+   "Visor",
+   "Smile",
+   "Cap"
+  ],
+  [
+   "Grain 11",
+   "Moss",
+   "Jacket",
+   "Round",
+   "Dots",
+   "Open",
+   "Antenna"
+  ],
+  [
+   "Grain 2",
+   "Dusk",
+   "Hoodie",
+   "Round",
+   "Dots",
+   "Open",
+   "None"
+  ],
+  [
+   "Grain 6",
+   "Moss",
+   "Jacket",
+   "Boxy",
+   "Visor",
+   "Open",
+   "None"
+  ],
+  [
+   "Grain 8",
+   "Moss",
+   "Jacket",
+   "Boxy",
+   "Visor",
+   "Open",
+   "Antenna"
+  ],
+  [
+   "Grain 5",
+   "Moss",
+   "Jacket",
+   "Round",
+   "Slits",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 7",
+   "Midnight",
+   "Jacket",
+   "Tall",
+   "Dots",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 3",
+   "Moss",
+   "Plate Armor",
+   "Boxy",
+   "Dots",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 9",
+   "Midnight",
+   "Suit",
+   "Round",
+   "Slits",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 7",
+   "Midnight",
+   "Suit",
+   "Hex",
+   "Qubit",
+   "Smile",
+   "Halo"
+  ],
+  [
+   "Grain 6",
+   "Midnight",
+   "Suit",
+   "Boxy",
+   "Qubit",
+   "Smile",
+   "Halo"
+  ],
+  [
+   "Grain 10",
+   "Moss",
+   "Jacket",
+   "Round",
+   "Dots",
+   "Flat",
+   "Halo"
+  ],
+  [
+   "Grain 12",
+   "Dusk",
+   "Hoodie",
+   "Round",
+   "Slits",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 8",
+   "Midnight",
+   "Jacket",
+   "Boxy",
+   "Slits",
+   "Grill",
+   "None"
+  ],
+  [
+   "Grain 8",
+   "Midnight",
+   "Hoodie",
+   "Boxy",
+   "Pixel",
+   "Open",
+   "Cap"
+  ],
+  [
+   "Grain 1",
+   "Midnight",
+   "Jacket",
+   "Boxy",
+   "Visor",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 6",
+   "Midnight",
+   "Hoodie",
+   "Boxy",
+   "Slits",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 8",
+   "Midnight",
+   "Jacket",
+   "Boxy",
+   "Qubit",
+   "Flat",
+   "Halo"
+  ],
+  [
+   "Grain 6",
+   "Midnight",
+   "Hoodie",
+   "Tall",
+   "Visor",
+   "Open",
+   "Crown"
+  ],
+  [
+   "Grain 3",
+   "Midnight",
+   "Hoodie",
+   "Hex",
+   "Visor",
+   "Flat",
+   "Cap"
+  ],
+  [
+   "Grain 9",
+   "Dusk",
+   "Hoodie",
+   "Tall",
+   "Dots",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 2",
+   "Dusk",
+   "Hoodie",
+   "Round",
+   "Visor",
+   "Flat",
+   "Cap"
+  ],
+  [
+   "Grain 12",
+   "Dusk",
+   "Jacket",
+   "Round",
+   "Qubit",
+   "Grill",
+   "Crown"
+  ],
+  [
+   "Grain 4",
+   "Ember",
+   "Jacket",
+   "Tall",
+   "Dots",
+   "Open",
+   "Antenna"
+  ],
+  [
+   "Grain 3",
+   "Ember",
+   "Plate Armor",
+   "Round",
+   "Dots",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 4",
+   "Dusk",
+   "Plate Armor",
+   "Round",
+   "Qubit",
+   "Open",
+   "None"
+  ],
+  [
+   "Grain 9",
+   "Dusk",
+   "Hoodie",
+   "Round",
+   "Dots",
+   "Open",
+   "Crown"
+  ],
+  [
+   "Grain 2",
+   "Static",
+   "Plate Armor",
+   "Boxy",
+   "Pixel",
+   "Flat",
+   "Crown"
+  ],
+  [
+   "Grain 3",
+   "Midnight",
+   "Hoodie",
+   "Tall",
+   "Dots",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 3",
+   "Dusk",
+   "Hoodie",
+   "Round",
+   "Slits",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 3",
+   "Static",
+   "Jacket",
+   "Hex",
+   "Dots",
+   "Grill",
+   "None"
+  ],
+  [
+   "Grain 4",
+   "Midnight",
+   "Jacket",
+   "Round",
+   "Qubit",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 6",
+   "Midnight",
+   "Suit",
+   "Boxy",
+   "Dots",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 10",
+   "Midnight",
+   "Jacket",
+   "Boxy",
+   "Visor",
+   "Open",
+   "Crown"
+  ],
+  [
+   "Grain 6",
+   "Midnight",
+   "Jacket",
+   "Tall",
+   "Slits",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 4",
+   "Midnight",
+   "Hoodie",
+   "Hex",
+   "Pixel",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 2",
+   "Dusk",
+   "Jacket",
+   "Round",
+   "Slits",
+   "Flat",
+   "Cap"
+  ],
+  [
+   "Grain 10",
+   "Moss",
+   "Hoodie",
+   "Boxy",
+   "Slits",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 4",
+   "Moss",
+   "Hoodie",
+   "Round",
+   "Dots",
+   "Smile",
+   "Halo"
+  ],
+  [
+   "Grain 9",
+   "Dusk",
+   "Jacket",
+   "Round",
+   "Qubit",
+   "Flat",
+   "Cap"
+  ],
+  [
+   "Grain 5",
+   "Dusk",
+   "Suit",
+   "Boxy",
+   "Slits",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 3",
+   "Moss",
+   "Suit",
+   "Round",
+   "Visor",
+   "Flat",
+   "Crown"
+  ],
+  [
+   "Grain 3",
+   "Static",
+   "Jacket",
+   "Round",
+   "Slits",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 3",
+   "Moss",
+   "Plate Armor",
+   "Hex",
+   "Slits",
+   "Open",
+   "Antenna"
+  ],
+  [
+   "Grain 11",
+   "Midnight",
+   "Hoodie",
+   "Round",
+   "Qubit",
+   "Grill",
+   "Halo"
+  ],
+  [
+   "Grain 3",
+   "Midnight",
+   "Hoodie",
+   "Tall",
+   "Dots",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 3",
+   "Ember",
+   "Plate Armor",
+   "Round",
+   "Dots",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 11",
+   "Static",
+   "Plate Armor",
+   "Boxy",
+   "Pixel",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 5",
+   "Midnight",
+   "Jacket",
+   "Boxy",
+   "Dots",
+   "Flat",
+   "Halo"
+  ],
+  [
+   "Grain 2",
+   "Midnight",
+   "Plate Armor",
+   "Round",
+   "Visor",
+   "Grill",
+   "Antenna"
+  ],
+  [
+   "Grain 5",
+   "Dusk",
+   "Suit",
+   "Tall",
+   "Dots",
+   "Open",
+   "Halo"
+  ],
+  [
+   "Grain 8",
+   "Moss",
+   "Hoodie",
+   "Round",
+   "Slits",
+   "Grill",
+   "None"
+  ],
+  [
+   "Grain 11",
+   "Ember",
+   "Hoodie",
+   "Boxy",
+   "Slits",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 4",
+   "Dusk",
+   "Suit",
+   "Round",
+   "Slits",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 12",
+   "Midnight",
+   "Hoodie",
+   "Hex",
+   "Slits",
+   "Smile",
+   "Halo"
+  ],
+  [
+   "Grain 5",
+   "Midnight",
+   "Hoodie",
+   "Boxy",
+   "Visor",
+   "Smile",
+   "Cap"
+  ],
+  [
+   "Grain 3",
+   "Moss",
+   "Suit",
+   "Boxy",
+   "Dots",
+   "Smile",
+   "Halo"
+  ],
+  [
+   "Grain 5",
+   "Moss",
+   "Hoodie",
+   "Boxy",
+   "Visor",
+   "Grill",
+   "None"
+  ],
+  [
+   "Grain 9",
+   "Midnight",
+   "Hoodie",
+   "Boxy",
+   "Slits",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 11",
+   "Midnight",
+   "Hoodie",
+   "Boxy",
+   "Dots",
+   "Smile",
+   "Cap"
+  ],
+  [
+   "Grain 12",
+   "Midnight",
+   "Suit",
+   "Boxy",
+   "Slits",
+   "Open",
+   "Antenna"
+  ],
+  [
+   "Grain 12",
+   "Midnight",
+   "Hoodie",
+   "Tall",
+   "Visor",
+   "Open",
+   "None"
+  ],
+  [
+   "Grain 3",
+   "Midnight",
+   "Jacket",
+   "Round",
+   "Dots",
+   "Flat",
+   "Cap"
+  ],
+  [
+   "Grain 3",
+   "Moss",
+   "Jacket",
+   "Boxy",
+   "Dots",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 10",
+   "Midnight",
+   "Suit",
+   "Round",
+   "Dots",
+   "Flat",
+   "Cap"
+  ],
+  [
+   "Grain 11",
+   "Midnight",
+   "Hoodie",
+   "Round",
+   "Slits",
+   "Flat",
+   "Crown"
+  ],
+  [
+   "Grain 2",
+   "Moss",
+   "Suit",
+   "Round",
+   "Dots",
+   "Flat",
+   "Cap"
+  ],
+  [
+   "Grain 1",
+   "Static",
+   "Suit",
+   "Boxy",
+   "Dots",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 9",
+   "Dusk",
+   "Jacket",
+   "Tall",
+   "Visor",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 10",
+   "Moss",
+   "Plate Armor",
+   "Boxy",
+   "Visor",
+   "Smile",
+   "Crown"
+  ],
+  [
+   "Grain 11",
+   "Dusk",
+   "Suit",
+   "Round",
+   "Slits",
+   "Grill",
+   "None"
+  ],
+  [
+   "Grain 5",
+   "Dusk",
+   "Hoodie",
+   "Boxy",
+   "Qubit",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 11",
+   "Ember",
+   "Hoodie",
+   "Hex",
+   "Slits",
+   "Open",
+   "None"
+  ],
+  [
+   "Grain 3",
+   "Midnight",
+   "Jacket",
+   "Round",
+   "Slits",
+   "Flat",
+   "Cap"
+  ],
+  [
+   "Grain 1",
+   "Ember",
+   "Hoodie",
+   "Round",
+   "Slits",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 2",
+   "Moss",
+   "Hoodie",
+   "Round",
+   "Dots",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 4",
+   "Moss",
+   "Plate Armor",
+   "Round",
+   "Dots",
+   "Flat",
+   "Cap"
+  ],
+  [
+   "Grain 2",
+   "Static",
+   "Jacket",
+   "Round",
+   "Dots",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 8",
+   "Dusk",
+   "Plate Armor",
+   "Boxy",
+   "Dots",
+   "Grill",
+   "None"
+  ],
+  [
+   "Grain 8",
+   "Ember",
+   "Suit",
+   "Boxy",
+   "Pixel",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 9",
+   "Dusk",
+   "Plate Armor",
+   "Tall",
+   "Dots",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 12",
+   "Midnight",
+   "Jacket",
+   "Round",
+   "Slits",
+   "Open",
+   "Halo"
+  ],
+  [
+   "Grain 1",
+   "Static",
+   "Jacket",
+   "Boxy",
+   "Pixel",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 8",
+   "Dusk",
+   "Hoodie",
+   "Boxy",
+   "Visor",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 4",
+   "Dusk",
+   "Plate Armor",
+   "Boxy",
+   "Dots",
+   "Smile",
+   "Halo"
+  ],
+  [
+   "Grain 3",
+   "Static",
+   "Hoodie",
+   "Boxy",
+   "Slits",
+   "Smile",
+   "Halo"
+  ],
+  [
+   "Grain 10",
+   "Midnight",
+   "Plate Armor",
+   "Tall",
+   "Dots",
+   "Open",
+   "Crown"
+  ],
+  [
+   "Grain 7",
+   "Midnight",
+   "Hoodie",
+   "Round",
+   "Dots",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 2",
+   "Midnight",
+   "Suit",
+   "Boxy",
+   "Dots",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 11",
+   "Moss",
+   "Hoodie",
+   "Boxy",
+   "Slits",
+   "Flat",
+   "Halo"
+  ],
+  [
+   "Grain 5",
+   "Static",
+   "Jacket",
+   "Round",
+   "Slits",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 1",
+   "Dusk",
+   "Jacket",
+   "Round",
+   "Qubit",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 5",
+   "Dusk",
+   "Jacket",
+   "Boxy",
+   "Pixel",
+   "Open",
+   "Cap"
+  ],
+  [
+   "Grain 2",
+   "Ember",
+   "Hoodie",
+   "Boxy",
+   "Slits",
+   "Flat",
+   "Cap"
+  ],
+  [
+   "Grain 11",
+   "Ember",
+   "Suit",
+   "Tall",
+   "Dots",
+   "Smile",
+   "Crown"
+  ],
+  [
+   "Grain 3",
+   "Dusk",
+   "Hoodie",
+   "Round",
+   "Dots",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 8",
+   "Dusk",
+   "Suit",
+   "Tall",
+   "Pixel",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 4",
+   "Static",
+   "Suit",
+   "Boxy",
+   "Pixel",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 7",
+   "Dusk",
+   "Plate Armor",
+   "Tall",
+   "Dots",
+   "Flat",
+   "Halo"
+  ],
+  [
+   "Grain 5",
+   "Midnight",
+   "Jacket",
+   "Boxy",
+   "Slits",
+   "Grill",
+   "Crown"
+  ],
+  [
+   "Grain 4",
+   "Static",
+   "Jacket",
+   "Boxy",
+   "Visor",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 12",
+   "Dusk",
+   "Jacket",
+   "Boxy",
+   "Dots",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 1",
+   "Midnight",
+   "Jacket",
+   "Round",
+   "Dots",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 1",
+   "Moss",
+   "Hoodie",
+   "Round",
+   "Visor",
+   "Open",
+   "Antenna"
+  ],
+  [
+   "Grain 9",
+   "Dusk",
+   "Hoodie",
+   "Round",
+   "Dots",
+   "Grill",
+   "Cap"
+  ],
+  [
+   "Grain 6",
+   "Midnight",
+   "Suit",
+   "Round",
+   "Visor",
+   "Grill",
+   "None"
+  ],
+  [
+   "Grain 9",
+   "Moss",
+   "Jacket",
+   "Boxy",
+   "Dots",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 8",
+   "Moss",
+   "Jacket",
+   "Round",
+   "Slits",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 8",
+   "Dusk",
+   "Plate Armor",
+   "Round",
+   "Visor",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 5",
+   "Ember",
+   "Suit",
+   "Round",
+   "Pixel",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 8",
+   "Dusk",
+   "Hoodie",
+   "Boxy",
+   "Dots",
+   "Flat",
+   "Halo"
+  ],
+  [
+   "Grain 10",
+   "Ember",
+   "Hoodie",
+   "Boxy",
+   "Visor",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 6",
+   "Dusk",
+   "Hoodie",
+   "Hex",
+   "Dots",
+   "Open",
+   "Halo"
+  ],
+  [
+   "Grain 10",
+   "Static",
+   "Jacket",
+   "Tall",
+   "Qubit",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 10",
+   "Moss",
+   "Jacket",
+   "Hex",
+   "Qubit",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 7",
+   "Midnight",
+   "Suit",
+   "Tall",
+   "Slits",
+   "Smile",
+   "Halo"
+  ],
+  [
+   "Grain 8",
+   "Midnight",
+   "Jacket",
+   "Hex",
+   "Visor",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 10",
+   "Dusk",
+   "Hoodie",
+   "Round",
+   "Dots",
+   "Smile",
+   "Halo"
+  ],
+  [
+   "Grain 7",
+   "Midnight",
+   "Hoodie",
+   "Tall",
+   "Slits",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 2",
+   "Dusk",
+   "Jacket",
+   "Round",
+   "Visor",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 6",
+   "Midnight",
+   "Jacket",
+   "Tall",
+   "Dots",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 11",
+   "Dusk",
+   "Jacket",
+   "Boxy",
+   "Slits",
+   "Flat",
+   "Cap"
+  ],
+  [
+   "Grain 2",
+   "Midnight",
+   "Suit",
+   "Tall",
+   "Dots",
+   "Grill",
+   "Antenna"
+  ],
+  [
+   "Grain 7",
+   "Dusk",
+   "Hoodie",
+   "Round",
+   "Slits",
+   "Open",
+   "None"
+  ],
+  [
+   "Grain 2",
+   "Midnight",
+   "Jacket",
+   "Round",
+   "Slits",
+   "Open",
+   "Cap"
+  ],
+  [
+   "Grain 2",
+   "Dusk",
+   "Jacket",
+   "Round",
+   "Dots",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 10",
+   "Ember",
+   "Plate Armor",
+   "Round",
+   "Slits",
+   "Open",
+   "Cap"
+  ],
+  [
+   "Grain 2",
+   "Midnight",
+   "Jacket",
+   "Round",
+   "Dots",
+   "Smile",
+   "Halo"
+  ],
+  [
+   "Grain 6",
+   "Dusk",
+   "Plate Armor",
+   "Boxy",
+   "Visor",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 4",
+   "Midnight",
+   "Hoodie",
+   "Round",
+   "Slits",
+   "Flat",
+   "Halo"
+  ],
+  [
+   "Grain 2",
+   "Moss",
+   "Jacket",
+   "Round",
+   "Slits",
+   "Grill",
+   "Cap"
+  ],
+  [
+   "Grain 9",
+   "Ember",
+   "Jacket",
+   "Round",
+   "Visor",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 10",
+   "Static",
+   "Hoodie",
+   "Round",
+   "Dots",
+   "Smile",
+   "Halo"
+  ],
+  [
+   "Grain 5",
+   "Static",
+   "Jacket",
+   "Boxy",
+   "Visor",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 10",
+   "Dusk",
+   "Suit",
+   "Boxy",
+   "Slits",
+   "Smile",
+   "Cap"
+  ],
+  [
+   "Grain 12",
+   "Static",
+   "Suit",
+   "Round",
+   "Visor",
+   "Flat",
+   "Cap"
+  ],
+  [
+   "Grain 8",
+   "Midnight",
+   "Hoodie",
+   "Boxy",
+   "Slits",
+   "Flat",
+   "Halo"
+  ],
+  [
+   "Grain 2",
+   "Moss",
+   "Suit",
+   "Boxy",
+   "Dots",
+   "Smile",
+   "Cap"
+  ],
+  [
+   "Grain 8",
+   "Dusk",
+   "Jacket",
+   "Hex",
+   "Visor",
+   "Open",
+   "Cap"
+  ],
+  [
+   "Grain 5",
+   "Dusk",
+   "Plate Armor",
+   "Round",
+   "Slits",
+   "Grill",
+   "None"
+  ],
+  [
+   "Grain 12",
+   "Ember",
+   "Plate Armor",
+   "Round",
+   "Qubit",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 7",
+   "Moss",
+   "Plate Armor",
+   "Boxy",
+   "Dots",
+   "Open",
+   "None"
+  ],
+  [
+   "Grain 2",
+   "Ember",
+   "Hoodie",
+   "Round",
+   "Dots",
+   "Smile",
+   "Crown"
+  ],
+  [
+   "Grain 12",
+   "Midnight",
+   "Hoodie",
+   "Round",
+   "Visor",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 3",
+   "Ember",
+   "Hoodie",
+   "Round",
+   "Slits",
+   "Open",
+   "Antenna"
+  ],
+  [
+   "Grain 3",
+   "Midnight",
+   "Jacket",
+   "Boxy",
+   "Dots",
+   "Smile",
+   "Halo"
+  ],
+  [
+   "Grain 12",
+   "Moss",
+   "Plate Armor",
+   "Round",
+   "Dots",
+   "Open",
+   "Antenna"
+  ],
+  [
+   "Grain 12",
+   "Ember",
+   "Plate Armor",
+   "Tall",
+   "Visor",
+   "Flat",
+   "Crown"
+  ],
+  [
+   "Grain 4",
+   "Dusk",
+   "Suit",
+   "Round",
+   "Slits",
+   "Flat",
+   "Cap"
+  ],
+  [
+   "Grain 1",
+   "Midnight",
+   "Hoodie",
+   "Round",
+   "Visor",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 3",
+   "Ember",
+   "Jacket",
+   "Round",
+   "Slits",
+   "Open",
+   "Halo"
+  ],
+  [
+   "Grain 4",
+   "Static",
+   "Jacket",
+   "Tall",
+   "Qubit",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 10",
+   "Midnight",
+   "Jacket",
+   "Round",
+   "Slits",
+   "Grill",
+   "Antenna"
+  ],
+  [
+   "Grain 5",
+   "Moss",
+   "Jacket",
+   "Boxy",
+   "Slits",
+   "Smile",
+   "Cap"
+  ],
+  [
+   "Grain 4",
+   "Dusk",
+   "Hoodie",
+   "Round",
+   "Qubit",
+   "Open",
+   "None"
+  ],
+  [
+   "Grain 5",
+   "Midnight",
+   "Hoodie",
+   "Boxy",
+   "Qubit",
+   "Flat",
+   "Halo"
+  ],
+  [
+   "Grain 3",
+   "Moss",
+   "Hoodie",
+   "Hex",
+   "Pixel",
+   "Smile",
+   "Cap"
+  ],
+  [
+   "Grain 2",
+   "Midnight",
+   "Hoodie",
+   "Boxy",
+   "Dots",
+   "Grill",
+   "Halo"
+  ],
+  [
+   "Grain 12",
+   "Ember",
+   "Jacket",
+   "Round",
+   "Dots",
+   "Flat",
+   "Cap"
+  ],
+  [
+   "Grain 5",
+   "Midnight",
+   "Hoodie",
+   "Boxy",
+   "Pixel",
+   "Open",
+   "None"
+  ],
+  [
+   "Grain 7",
+   "Dusk",
+   "Plate Armor",
+   "Round",
+   "Dots",
+   "Grill",
+   "None"
+  ],
+  [
+   "Grain 9",
+   "Midnight",
+   "Hoodie",
+   "Boxy",
+   "Dots",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 12",
+   "Dusk",
+   "Hoodie",
+   "Boxy",
+   "Qubit",
+   "Flat",
+   "Halo"
+  ],
+  [
+   "Grain 2",
+   "Static",
+   "Jacket",
+   "Round",
+   "Pixel",
+   "Grill",
+   "None"
+  ],
+  [
+   "Grain 6",
+   "Moss",
+   "Jacket",
+   "Round",
+   "Dots",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 11",
+   "Midnight",
+   "Hoodie",
+   "Tall",
+   "Slits",
+   "Open",
+   "Antenna"
+  ],
+  [
+   "Grain 1",
+   "Midnight",
+   "Plate Armor",
+   "Tall",
+   "Visor",
+   "Grill",
+   "Crown"
+  ],
+  [
+   "Grain 8",
+   "Midnight",
+   "Plate Armor",
+   "Hex",
+   "Dots",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 9",
+   "Static",
+   "Hoodie",
+   "Boxy",
+   "Qubit",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 5",
+   "Moss",
+   "Jacket",
+   "Round",
+   "Visor",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 12",
+   "Moss",
+   "Jacket",
+   "Round",
+   "Qubit",
+   "Open",
+   "None"
+  ],
+  [
+   "Grain 1",
+   "Static",
+   "Hoodie",
+   "Tall",
+   "Dots",
+   "Grill",
+   "Antenna"
+  ],
+  [
+   "Grain 9",
+   "Static",
+   "Suit",
+   "Hex",
+   "Visor",
+   "Open",
+   "Cap"
+  ],
+  [
+   "Grain 12",
+   "Dusk",
+   "Hoodie",
+   "Boxy",
+   "Slits",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 4",
+   "Ember",
+   "Plate Armor",
+   "Boxy",
+   "Dots",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 4",
+   "Ember",
+   "Plate Armor",
+   "Round",
+   "Dots",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 3",
+   "Moss",
+   "Hoodie",
+   "Tall",
+   "Dots",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 4",
+   "Dusk",
+   "Plate Armor",
+   "Boxy",
+   "Visor",
+   "Smile",
+   "Cap"
+  ],
+  [
+   "Grain 11",
+   "Moss",
+   "Hoodie",
+   "Boxy",
+   "Visor",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 12",
+   "Moss",
+   "Suit",
+   "Hex",
+   "Dots",
+   "Open",
+   "None"
+  ],
+  [
+   "Grain 4",
+   "Dusk",
+   "Plate Armor",
+   "Boxy",
+   "Slits",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 6",
+   "Dusk",
+   "Jacket",
+   "Round",
+   "Slits",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 5",
+   "Moss",
+   "Suit",
+   "Round",
+   "Dots",
+   "Flat",
+   "Halo"
+  ],
+  [
+   "Grain 5",
+   "Midnight",
+   "Hoodie",
+   "Round",
+   "Visor",
+   "Grill",
+   "None"
+  ],
+  [
+   "Grain 6",
+   "Midnight",
+   "Jacket",
+   "Boxy",
+   "Qubit",
+   "Flat",
+   "Crown"
+  ],
+  [
+   "Grain 8",
+   "Midnight",
+   "Hoodie",
+   "Boxy",
+   "Visor",
+   "Grill",
+   "Antenna"
+  ],
+  [
+   "Grain 11",
+   "Moss",
+   "Suit",
+   "Hex",
+   "Dots",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 4",
+   "Midnight",
+   "Plate Armor",
+   "Hex",
+   "Slits",
+   "Open",
+   "Antenna"
+  ],
+  [
+   "Grain 1",
+   "Midnight",
+   "Suit",
+   "Tall",
+   "Visor",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 8",
+   "Dusk",
+   "Jacket",
+   "Hex",
+   "Visor",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 11",
+   "Ember",
+   "Jacket",
+   "Hex",
+   "Visor",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 11",
+   "Dusk",
+   "Hoodie",
+   "Hex",
+   "Pixel",
+   "Flat",
+   "Cap"
+  ],
+  [
+   "Grain 4",
+   "Midnight",
+   "Suit",
+   "Boxy",
+   "Visor",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 10",
+   "Dusk",
+   "Suit",
+   "Tall",
+   "Dots",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 12",
+   "Dusk",
+   "Hoodie",
+   "Boxy",
+   "Qubit",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 9",
+   "Moss",
+   "Jacket",
+   "Boxy",
+   "Slits",
+   "Smile",
+   "Halo"
+  ],
+  [
+   "Grain 5",
+   "Static",
+   "Jacket",
+   "Round",
+   "Pixel",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 12",
+   "Ember",
+   "Hoodie",
+   "Round",
+   "Slits",
+   "Grill",
+   "Antenna"
+  ],
+  [
+   "Grain 3",
+   "Midnight",
+   "Hoodie",
+   "Boxy",
+   "Qubit",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 7",
+   "Dusk",
+   "Hoodie",
+   "Round",
+   "Slits",
+   "Open",
+   "Crown"
+  ],
+  [
+   "Grain 3",
+   "Ember",
+   "Hoodie",
+   "Round",
+   "Dots",
+   "Open",
+   "None"
+  ],
+  [
+   "Grain 4",
+   "Dusk",
+   "Hoodie",
+   "Tall",
+   "Qubit",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 8",
+   "Midnight",
+   "Hoodie",
+   "Round",
+   "Qubit",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 10",
+   "Moss",
+   "Hoodie",
+   "Round",
+   "Dots",
+   "Open",
+   "Antenna"
+  ],
+  [
+   "Grain 11",
+   "Moss",
+   "Hoodie",
+   "Tall",
+   "Pixel",
+   "Flat",
+   "Halo"
+  ],
+  [
+   "Grain 2",
+   "Midnight",
+   "Plate Armor",
+   "Tall",
+   "Visor",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 8",
+   "Midnight",
+   "Jacket",
+   "Boxy",
+   "Dots",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 7",
+   "Dusk",
+   "Jacket",
+   "Boxy",
+   "Qubit",
+   "Smile",
+   "Cap"
+  ],
+  [
+   "Grain 4",
+   "Midnight",
+   "Plate Armor",
+   "Boxy",
+   "Visor",
+   "Grill",
+   "None"
+  ],
+  [
+   "Grain 9",
+   "Dusk",
+   "Suit",
+   "Round",
+   "Visor",
+   "Grill",
+   "Crown"
+  ],
+  [
+   "Grain 1",
+   "Ember",
+   "Hoodie",
+   "Boxy",
+   "Visor",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 11",
+   "Moss",
+   "Jacket",
+   "Tall",
+   "Visor",
+   "Smile",
+   "Crown"
+  ],
+  [
+   "Grain 1",
+   "Moss",
+   "Suit",
+   "Tall",
+   "Visor",
+   "Grill",
+   "None"
+  ],
+  [
+   "Grain 1",
+   "Moss",
+   "Suit",
+   "Boxy",
+   "Dots",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 11",
+   "Ember",
+   "Hoodie",
+   "Round",
+   "Slits",
+   "Grill",
+   "None"
+  ],
+  [
+   "Grain 12",
+   "Static",
+   "Hoodie",
+   "Boxy",
+   "Slits",
+   "Smile",
+   "Crown"
+  ],
+  [
+   "Grain 2",
+   "Dusk",
+   "Suit",
+   "Round",
+   "Slits",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 7",
+   "Dusk",
+   "Hoodie",
+   "Boxy",
+   "Qubit",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 4",
+   "Midnight",
+   "Hoodie",
+   "Hex",
+   "Slits",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 3",
+   "Dusk",
+   "Hoodie",
+   "Tall",
+   "Dots",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 4",
+   "Moss",
+   "Plate Armor",
+   "Tall",
+   "Pixel",
+   "Open",
+   "None"
+  ],
+  [
+   "Grain 8",
+   "Ember",
+   "Suit",
+   "Round",
+   "Visor",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 6",
+   "Midnight",
+   "Hoodie",
+   "Tall",
+   "Visor",
+   "Open",
+   "None"
+  ],
+  [
+   "Grain 3",
+   "Dusk",
+   "Hoodie",
+   "Boxy",
+   "Qubit",
+   "Grill",
+   "None"
+  ],
+  [
+   "Grain 8",
+   "Static",
+   "Plate Armor",
+   "Round",
+   "Qubit",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 6",
+   "Midnight",
+   "Jacket",
+   "Hex",
+   "Dots",
+   "Smile",
+   "Cap"
+  ],
+  [
+   "Grain 11",
+   "Midnight",
+   "Hoodie",
+   "Hex",
+   "Visor",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 8",
+   "Midnight",
+   "Jacket",
+   "Tall",
+   "Dots",
+   "Flat",
+   "Halo"
+  ],
+  [
+   "Grain 3",
+   "Midnight",
+   "Hoodie",
+   "Round",
+   "Slits",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 11",
+   "Dusk",
+   "Hoodie",
+   "Tall",
+   "Pixel",
+   "Flat",
+   "Crown"
+  ],
+  [
+   "Grain 10",
+   "Dusk",
+   "Plate Armor",
+   "Round",
+   "Qubit",
+   "Smile",
+   "Halo"
+  ],
+  [
+   "Grain 9",
+   "Moss",
+   "Jacket",
+   "Round",
+   "Dots",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 8",
+   "Dusk",
+   "Suit",
+   "Round",
+   "Qubit",
+   "Grill",
+   "None"
+  ],
+  [
+   "Grain 7",
+   "Moss",
+   "Jacket",
+   "Round",
+   "Slits",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 8",
+   "Dusk",
+   "Jacket",
+   "Round",
+   "Dots",
+   "Grill",
+   "None"
+  ],
+  [
+   "Grain 12",
+   "Midnight",
+   "Jacket",
+   "Round",
+   "Pixel",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 4",
+   "Dusk",
+   "Jacket",
+   "Boxy",
+   "Dots",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 3",
+   "Ember",
+   "Suit",
+   "Boxy",
+   "Dots",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 6",
+   "Static",
+   "Hoodie",
+   "Round",
+   "Dots",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 11",
+   "Midnight",
+   "Hoodie",
+   "Tall",
+   "Pixel",
+   "Smile",
+   "None"
+  ],
+  [
+   "Grain 2",
+   "Moss",
+   "Suit",
+   "Boxy",
+   "Pixel",
+   "Flat",
+   "Halo"
+  ],
+  [
+   "Grain 1",
+   "Dusk",
+   "Hoodie",
+   "Tall",
+   "Dots",
+   "Open",
+   "Crown"
+  ],
+  [
+   "Grain 12",
+   "Dusk",
+   "Hoodie",
+   "Round",
+   "Slits",
+   "Grill",
+   "Halo"
+  ],
+  [
+   "Grain 3",
+   "Static",
+   "Hoodie",
+   "Round",
+   "Qubit",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 12",
+   "Midnight",
+   "Jacket",
+   "Round",
+   "Dots",
+   "Grill",
+   "Cap"
+  ],
+  [
+   "Grain 1",
+   "Dusk",
+   "Suit",
+   "Hex",
+   "Slits",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 6",
+   "Midnight",
+   "Jacket",
+   "Round",
+   "Visor",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 11",
+   "Midnight",
+   "Jacket",
+   "Round",
+   "Visor",
+   "Flat",
+   "Crown"
+  ],
+  [
+   "Grain 3",
+   "Ember",
+   "Hoodie",
+   "Boxy",
+   "Dots",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 5",
+   "Midnight",
+   "Suit",
+   "Boxy",
+   "Visor",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 7",
+   "Moss",
+   "Jacket",
+   "Round",
+   "Visor",
+   "Open",
+   "Antenna"
+  ],
+  [
+   "Grain 12",
+   "Dusk",
+   "Hoodie",
+   "Boxy",
+   "Visor",
+   "Open",
+   "Antenna"
+  ],
+  [
+   "Grain 8",
+   "Ember",
+   "Plate Armor",
+   "Boxy",
+   "Dots",
+   "Smile",
+   "Antenna"
+  ],
+  [
+   "Grain 12",
+   "Ember",
+   "Hoodie",
+   "Round",
+   "Dots",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 5",
+   "Ember",
+   "Plate Armor",
+   "Tall",
+   "Slits",
+   "Flat",
+   "Crown"
+  ],
+  [
+   "Grain 3",
+   "Static",
+   "Jacket",
+   "Tall",
+   "Pixel",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 12",
+   "Ember",
+   "Suit",
+   "Round",
+   "Slits",
+   "Open",
+   "Cap"
+  ],
+  [
+   "Grain 5",
+   "Midnight",
+   "Jacket",
+   "Boxy",
+   "Dots",
+   "Grill",
+   "Cap"
+  ],
+  [
+   "Grain 9",
+   "Dusk",
+   "Jacket",
+   "Tall",
+   "Dots",
+   "Smile",
+   "Halo"
+  ],
+  [
+   "Grain 3",
+   "Midnight",
+   "Jacket",
+   "Round",
+   "Visor",
+   "Flat",
+   "Antenna"
+  ],
+  [
+   "Grain 5",
+   "Midnight",
+   "Jacket",
+   "Tall",
+   "Dots",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 2",
+   "Midnight",
+   "Jacket",
+   "Round",
+   "Dots",
+   "Open",
+   "Antenna"
+  ],
+  [
+   "Grain 3",
+   "Ember",
+   "Hoodie",
+   "Tall",
+   "Dots",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 6",
+   "Midnight",
+   "Hoodie",
+   "Round",
+   "Visor",
+   "Open",
+   "Antenna"
+  ],
+  [
+   "Grain 12",
+   "Midnight",
+   "Plate Armor",
+   "Round",
+   "Slits",
+   "Flat",
+   "None"
+  ],
+  [
+   "Grain 4",
+   "Dusk",
+   "Suit",
+   "Tall",
+   "Dots",
+   "Flat",
+   "Crown"
+  ]
+ ]
+}

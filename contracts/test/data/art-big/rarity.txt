@@ -1,0 +1,55 @@
+Quantum Boys art: 58,149 bytes (STAND-IN ART)
+stored in 3 data contracts, about 12,719,184 gas
+
+Texture
+  Grain 1                          weight     1     31 Boys    6.1%
+  Grain 10                         weight     1     39 Boys    7.6%
+  Grain 11                         weight     1     39 Boys    7.6%
+  Grain 12                         weight     1     49 Boys    9.6%
+  Grain 2                          weight     1     47 Boys    9.2%
+  Grain 3                          weight     1     48 Boys    9.4%
+  Grain 4                          weight     1     48 Boys    9.4%
+  Grain 5                          weight     1     43 Boys    8.4%
+  Grain 6                          weight     1     43 Boys    8.4%
+  Grain 7                          weight     1     35 Boys    6.8%
+  Grain 8                          weight     1     46 Boys    9.0%
+  Grain 9                          weight     1     44 Boys    8.6%
+
+Background
+  Dusk                             weight    25    132 Boys   25.8%
+  Ember                            weight    15     80 Boys   15.6%
+  Midnight                         weight    30    158 Boys   30.9%
+  Moss                             weight    20     91 Boys   17.8%
+  Static                           weight    10     51 Boys   10.0%
+
+Body
+  Hoodie                           weight    35    187 Boys   36.5%
+  Jacket                           weight    30    158 Boys   30.9%
+  Plate Armor                      weight    15     75 Boys   14.6%
+  Suit                             weight    20     92 Boys   18.0%
+
+Head
+  Boxy                             weight    30    148 Boys   28.9%
+  Hex                              weight    10     51 Boys   10.0%
+  Round                            weight    40    226 Boys   44.1%
+  Tall                             weight    20     87 Boys   17.0%
+
+Eyes
+  Dots                             weight    35    186 Boys   36.3%
+  Pixel                            weight     8     41 Boys    8.0%
+  Qubit                            weight    12     62 Boys   12.1%
+  Slits                            weight    20    110 Boys   21.5%
+  Visor                            weight    25    113 Boys   22.1%
+
+Mouth
+  Flat                             weight    35    184 Boys   35.9%
+  Grill                            weight    15     69 Boys   13.5%
+  Open                             weight    20     93 Boys   18.2%
+  Smile                            weight    30    166 Boys   32.4%
+
+Headwear
+  Antenna                          weight    25    128 Boys   25.0%
+  Cap                              weight    15     72 Boys   14.1%
+  Crown                            weight     8     41 Boys    8.0%
+  Halo                             weight    12     66 Boys   12.9%
+  None                             weight    40    205 Boys   40.0%
