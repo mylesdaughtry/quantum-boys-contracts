@@ -2,7 +2,8 @@
 contracts/out/
 contracts/cache/
 contracts/broadcast/
-contracts/previews/
+contracts/previews/*
+!contracts/previews/.gitkeep
 contracts/snapshots/
 node_modules/
 __pycache__/
