@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The whole launch, rehearsed on a throwaway local chain (anvil), the way the real one runs:
-#   plan -> the treasury signs -> run -> re-check -> a trial sale.
+#   plan -> the treasury signs -> run -> re-check -> a trial sale -> a resale with the 10% fee.
 #
 # The art is whatever art/build holds (build it first: python3 -I art/build_art.py, or --stand-in).
 # Both verifiers are the real ones. The treasury's two keys are throwaway ones made here: the
@@ -15,6 +15,7 @@ cd "$(dirname "$0")/.."
 RPC=http://127.0.0.1:8545
 DEPLOYER=0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266 # anvil's first test account
 BUYER=0x70997970C51812dc3A010C7d01b50e0d17dc79C8    # anvil's second test account
+BUYER2=0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC   # anvil's third test account
 S=script/DeployQuantumBoys.s.sol:DeployQuantumBoys
 KEYTOOL="node ../wallet/cli.js"
 
@@ -45,6 +46,14 @@ openssl genpkey -algorithm SLH-DSA-SHA2-128s -out "$KEYS/slh.pem"
 openssl pkey -in "$KEYS/slh.pem" -pubout -outform DER | tail -c 32 >deploy/31337/treasury-slh.pub
 export EXPECTED_CHAIN_ID=31337 ALLOW_PLACEHOLDER_ART=true
 export TREASURY_FALCON_PK=deploy/31337/treasury-falcon.pub TREASURY_SLH_PK=deploy/31337/treasury-slh.pub
+
+echo "== 1b. the artist's two keys (throwaway; only the public halves are used: the artist signs nothing)"
+mkdir -p "$KEYS/artist"
+$KEYTOOL falcon-keygen --out "$KEYS/artist" | tail -1
+$KEYTOOL slh-keygen --out "$KEYS/artist" | tail -1
+cp "$KEYS/artist/falcon.pub" deploy/31337/artist-falcon.pub
+cp "$KEYS/artist/slh.pub" deploy/31337/artist-slh.pub
+export ARTIST_FALCON_PK=deploy/31337/artist-falcon.pub ARTIST_SLH_PK=deploy/31337/artist-slh.pub
 
 echo "== 2. plan"
 forge script $S --sig "plan()" --rpc-url $RPC --sender $DEPLOYER
@@ -86,4 +95,23 @@ echo "Boy #2, minted to a plain wallet, sealed:     $(cast call $BOYS 'isSealed(
 echo "treasury got $(cast balance $TREASURY --ether --rpc-url $RPC) ETH (all of it: 2 x 0.015)"
 FRESH=false QB_BOYS=$BOYS forge script $S --sig "verifyDeployment()" --rpc-url $RPC >/dev/null
 echo "re-check after the sale started (FRESH=false): passed"
+
+echo "== 7. a resale in the built-in market: 10% to the fee splitter, then half to each"
+SPLITTER=$(cast call $BOYS "royaltySplitter()(address)" --rpc-url $RPC)
+ARTIST=$(cast call $SPLITTER "artist()(address)" --rpc-url $RPC)
+EXPIRY=$(($(cast block latest --field timestamp --rpc-url $RPC) + 86400))
+cast send $BOYS "list(uint256,uint256,uint256)" 2 1000000000000000000 $EXPIRY --unlocked --from $BUYER --rpc-url $RPC >/dev/null
+S0=$(cast balance $BUYER --rpc-url $RPC)
+cast send $BOYS "buy(uint256,address)" 2 $BUYER2 --value 1ether --unlocked --from $BUYER2 --rpc-url $RPC >/dev/null
+GOT=$(($(cast balance $BUYER --rpc-url $RPC) - S0))
+FEE=$(cast balance $SPLITTER --rpc-url $RPC)
+echo "Boy #2 sold for 1 ETH: the seller got $GOT wei, the fee splitter $FEE wei"
+[ "$GOT" = 900000000000000000 ] && [ "$FEE" = 100000000000000000 ] || { echo "the fee is not 10%" >&2; exit 1; }
+T0=$(cast balance $TREASURY --rpc-url $RPC)
+cast send $SPLITTER "split()" --unlocked --from $BUYER2 --rpc-url $RPC >/dev/null
+TG=$(($(cast balance $TREASURY --rpc-url $RPC) - T0))
+AG=$(cast balance $ARTIST --rpc-url $RPC)
+echo "split: the treasury got $TG wei, the artist's Seal address $AG wei (its Seal can be made later)"
+[ "$TG" = 50000000000000000 ] && [ "$AG" = 50000000000000000 ] || { echo "the fee was not split in half" >&2; exit 1; }
+echo "royaltyInfo for a 2 ETH sale elsewhere: $(cast call $BOYS 'royaltyInfo(uint256,uint256)(address,uint256)' 1 2000000000000000000 --rpc-url $RPC | tr '\n' ' ')"
 echo "== rehearsal passed"

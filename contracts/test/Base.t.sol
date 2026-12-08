@@ -32,6 +32,11 @@ abstract contract Base is Test {
     QuantumBoysRenderer renderer;
     QuantumBoys boys;
     Seal treasury;
+    /// The artist's Seal: its address, from the artist's keys. Not made in setUp (the artist can
+    /// make it later with _artistSeal()); fees wait at the address until then.
+    address payable artist;
+    bytes constant ARTIST_PK = "artist falcon key";
+    bytes constant ARTIST_BACKUP_PK = "artist slh-dsa key";
 
     address alice = makeAddr("alice");
     address bob = makeAddr("bob");
@@ -65,7 +70,8 @@ abstract contract Base is Test {
 
         mintStart = vm.getBlockTimestamp() + 1 days;
         mintEnd = mintStart + 7 days;
-        boys = new QuantumBoys(factory, renderer, payable(address(treasury)), mintStart, mintEnd);
+        artist = payable(factory.sealAddress(_key(address(falcon), ARTIST_PK), _key(address(slh), ARTIST_BACKUP_PK)));
+        boys = new QuantumBoys(factory, renderer, payable(address(treasury)), artist, mintStart, mintEnd);
 
         vm.deal(alice, 100 ether);
         vm.deal(bob, 100 ether);
@@ -102,6 +108,12 @@ abstract contract Base is Test {
                 )
             )
         );
+    }
+
+    /// The artist makes their Seal, at the address the fees were already going to.
+    function _artistSeal() internal returns (Seal s) {
+        s = _sealFor(ARTIST_PK, ARTIST_BACKUP_PK);
+        assertEq(address(s), artist);
     }
 
     function _aliceSeal() internal returns (Seal) {

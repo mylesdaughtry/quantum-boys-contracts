@@ -535,6 +535,16 @@ test('events are asked for in block ranges; a refused range is split, and one th
   assert.equal(r.logs.length, answered.length);
 });
 
+test("the collection's fee: 10% of a sale, rounded down, as QuantumBoys.feeOf", () => {
+  assert.equal(S.FEE_PERCENT, 10n);
+  assert.equal(S.feeOf(0n), 0n);
+  assert.equal(S.feeOf(9n), 0n);
+  assert.equal(S.feeOf(19n), 1n);
+  assert.equal(S.feeOf(10n ** 18n), 10n ** 17n);
+  assert.equal(S.feeOf(2n ** 256n - 1n), (2n ** 256n - 1n) / 10n);
+  assert.equal(S.call.split(), toHex(keccak('split()')).slice(0, 10));
+});
+
 test('the wait a holder picks: 3 to 30 days, signed with the rest of the creation message', () => {
   const at = { chainId: 1n, factory: '0x' + '11'.repeat(20), seal: '0x' + '22'.repeat(20) };
   const m = { verifier: '0x' + '33'.repeat(20), keyHash: '0x' + '44'.repeat(32) };

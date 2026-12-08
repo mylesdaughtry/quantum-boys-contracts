@@ -50,6 +50,7 @@ contract MonteCarloTest is InvariantsBase {
                 }
             }
             _saleMoneyIsExact();
+            _feesAreExact();
             _sealedBoysOnlyMoveByTheirSeal();
             _theBoxHolds();
             _sealsStaySealsAndCountersOnlyGrow();

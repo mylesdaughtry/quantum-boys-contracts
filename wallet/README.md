@@ -34,8 +34,8 @@ wallet (or, for testing, a node on the same machine).
 | `cli.js` | The key tool (offline) |
 | `serve.js` | Serves the page on this machine only (`node serve.js`) |
 | `vendor/@noble/…` | The four cryptography packages, pinned (see `vendor/LOCK.json`) |
-| `test/core.test.js` | Unit tests (25) |
-| `test/e2e.test.js` | The whole wallet against a local chain with the real verifiers (17) |
+| `test/core.test.js` | Unit tests (27) |
+| `test/e2e.test.js` | The whole wallet against a local chain with the real verifiers (20) |
 | `test/local-deploy.js`, `test/dev-chain.js` | A local chain with the launch deployed, for the tests and for trying the page |
 
 ## Use it
@@ -57,7 +57,9 @@ same way: the page is these files and nothing else.
 - Mint straight into the Seal (Boys arrive sealed), move a Boy in from your usual wallet, buy a
   listed Boy into the Seal.
 - Send a Boy (to another Seal it stays sealed; to a plain wallet it is unsealed, with a warning),
-  list it for sale, end a listing, send ETH out, collect sale money. Each one asks: main key
+  list it for sale, end a listing, send ETH out, collect sale money. A sale in the built-in market
+  pays the seller 90%; the other 10% is the collection's fee (half to the treasury, half to the
+  artist), and the listing and buying screens show it. Each one asks: main key
   through the box (the Seal's wait), or both keys now.
 - Waiting orders: run them when ready, tear them up. Each card shows the order's fee and who gets
   it, the named sender and its last day. An order not made on this device is shown in red with a
@@ -95,6 +97,13 @@ node cli.js falcon-sign --key DIR/falcon.key.json --in sign-this.bin --out falco
 node cli.js slh-sign --key DIR/slh.key.json --in sign-this.bin --out slh.sig LAUNCH --falcon-pub falcon.pub
 node cli.js check-launch LAUNCH --falcon-pub falcon.pub --slh-pub slh.pub --in sign-this.bin
 ```
+
+The artist makes their own pair with the same two keygen commands and hands over only the two
+`.pub` files; their half of the fee goes to the Seal those keys make. Fees can be paid to that
+address before the Seal exists, and they wait there. After the launch the artist opens
+`falcon.key.json` on the page ("Open key file") and types the backup code the key tool printed.
+The page works out the Seal from both keys, saves a page key file for it, and offers to create it;
+whatever waited at the address is then in the Seal. They sign nothing for the launch.
 
 A Quantum Boys message hides what it does inside its digest: a launch message and a message that
 hands over the treasury look the same. So the tool does not trust `sign-this.bin`. From values you

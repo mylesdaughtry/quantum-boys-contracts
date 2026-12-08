@@ -21,7 +21,7 @@ export const ACCOUNTS = {
 };
 const SCRIPT = 'script/DeployQuantumBoys.s.sol:DeployQuantumBoys';
 const OUT = 'deploy/31337';
-const OUT_FILES = ['treasury-falcon.pub', 'treasury-slh.pub', 'sign-this.bin', 'plan.json', 'treasury-falcon.sig', 'treasury-slh.sig'];
+const OUT_FILES = ['treasury-falcon.pub', 'treasury-slh.pub', 'artist-falcon.pub', 'artist-slh.pub', 'sign-this.bin', 'plan.json', 'treasury-falcon.sig', 'treasury-slh.sig'];
 const FORGE_RUN = ['broadcast/DeployQuantumBoys.s.sol/31337', 'cache/DeployQuantumBoys.s.sol/31337'];
 const PASSWORD = 'local chain only, throwaway';
 
@@ -42,7 +42,7 @@ function cli(args) {
 }
 
 /**
- * Starts anvil on `port` and deploys. Returns { rpc, chain, plan, boys, stop }.
+ * Starts anvil on `port` and deploys. Returns { rpc, chain, plan, boys, treasuryKeys, artist, pins, stop }.
  * `mintStartIn`: seconds from now until the sale opens.
  */
 export async function deployLocal({ port, mintStartIn = 86400, say = () => {} }) {
@@ -83,10 +83,20 @@ export async function deployLocal({ port, mintStartIn = 86400, say = () => {} })
     cli(['slh-keygen', '--out', keysDir]);
     copyFileSync(join(keysDir, 'falcon.pub'), join(out, 'treasury-falcon.pub'));
     copyFileSync(join(keysDir, 'slh.pub'), join(out, 'treasury-slh.pub'));
+    say("making the artist's keys (only their public halves go into the launch)");
+    const artistDir = join(keysDir, 'artist');
+    mkdirSync(artistDir);
+    cli(['falcon-keygen', '--out', artistDir]);
+    // The key tool prints the backup code last: the artist types it into the page after the launch.
+    const artistBackupCode = cli(['slh-keygen', '--out', artistDir]).trim().split('\n').at(-1).trim();
+    copyFileSync(join(artistDir, 'falcon.pub'), join(out, 'artist-falcon.pub'));
+    copyFileSync(join(artistDir, 'slh.pub'), join(out, 'artist-slh.pub'));
     const env = {
       EXPECTED_CHAIN_ID: '31337',
       TREASURY_FALCON_PK: `${OUT}/treasury-falcon.pub`,
       TREASURY_SLH_PK: `${OUT}/treasury-slh.pub`,
+      ARTIST_FALCON_PK: `${OUT}/artist-falcon.pub`,
+      ARTIST_SLH_PK: `${OUT}/artist-slh.pub`,
       ALLOW_PLACEHOLDER_ART: 'true',
       ART_FILE: 'test/data/art-standin/art.bin', // the stand-in art, whatever is in art/build
     };
@@ -132,7 +142,13 @@ export async function deployLocal({ port, mintStartIn = 86400, say = () => {} })
     };
     // What config.js would pin for this deployment (the Seal template comes from the rebuild).
     const pins = { registry: mine.registry, sealFactory: mine.factory, sealImplementation: mine.implementation };
-    return { rpc, chain, plan, boys, treasuryKeys, pins, stop };
+    // The artist's main key file and backup code, as the key tool left them (for the page's path).
+    const artist = {
+      falconKeyFile: JSON.parse(readFileSync(join(artistDir, 'falcon.key.json'), 'utf8')),
+      backupCode: artistBackupCode,
+      password: PASSWORD,
+    };
+    return { rpc, chain, plan, boys, treasuryKeys, artist, pins, stop };
   } catch (e) {
     stop();
     throw e;

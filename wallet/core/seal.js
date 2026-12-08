@@ -196,6 +196,12 @@ export const SIG = {
   MAX_PER_WALLET: 'MAX_PER_WALLET()',
   sealFactory: 'sealFactory()',
   treasury: 'treasury()',
+  royaltySplitter: 'royaltySplitter()',
+  feeOf: 'feeOf(uint256)',
+  royaltyInfo: 'royaltyInfo(uint256,uint256)',
+  // RoyaltySplitter
+  split: 'split()',
+  artist: 'artist()',
 };
 
 // What the views return, for decode().
@@ -249,7 +255,15 @@ export const RETURNS = {
   MAX_PER_WALLET: ['uint256'],
   sealFactory: ['address'],
   treasury: ['address'],
+  royaltySplitter: ['address'],
+  feeOf: ['uint256'],
+  royaltyInfo: ['address', 'uint256'],
+  artist: ['address'],
 };
+
+/** The collection's fee on a sale in the built-in market, as QuantumBoys.feeOf: 10%, rounded down. */
+export const FEE_PERCENT = 10n;
+export const feeOf = (price) => (BigInt(price) * FEE_PERCENT) / 100n;
 
 export const ALG = { FALCON_512: 1, SLH_DSA_SHA2_128S: 2 };
 
@@ -282,6 +296,8 @@ export const call = {
   cancelListing: (id) => encodeCall(SIG.cancelListing, [id]),
   buy: (id, to) => encodeCall(SIG.buy, [id, to]),
   claimProceeds: () => encodeCall(SIG.claimProceeds),
+  // RoyaltySplitter: anyone pays out the fees, half to the treasury, half to the artist
+  split: () => encodeCall(SIG.split),
 };
 
 /** The calls and terms of a queue() transaction, so a waiting order can be run later. */

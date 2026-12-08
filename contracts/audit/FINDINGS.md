@@ -395,6 +395,70 @@ in 8 transactions) all pass. Sizes: Seal 13,298 bytes (was 12,795), SealFactory 
 created (about 25k gas); it shares a slot with the alarm flag, so sounding the alarm now costs
 about 20k less.
 
+### The collection's fee (owner change, 2026-12-07)
+
+Not a finding: a feature the owner asked for after the second freeze, so outside audit 1 and the
+re-audit of `8a7963f` do not cover it. Every sale in the built-in market pays 10% (`FEE_PERCENT`,
+rounded down) to a `RoyaltySplitter` that `QuantumBoys` makes in its constructor; the seller gets
+the rest. Anyone can pay the splitter out: half to the treasury Seal, half to the artist's Seal
+(the odd wei to the treasury). Other markets are asked for the same 10%, to the splitter, through
+EIP-2981 (`royaltyInfo`); they may ignore it (KNOWN-STATE A22). The treasury buys Boys with its
+half by hand, with its own keys (A24).
+
+What was checked, each with a test:
+
+| Risk | How it is met | Test |
+| --- | --- | --- |
+| The fee or the seller's share is wrong | `Math.mulDiv(price, 10, 100)`, seller gets `price - fee`; no fee call for a fee of 0 | `test_fee_theSellerGets90AndTheSplitter10`, `test_fee_roundsDown`, `test_fee_aSealSellerGets90Too`; invariant `invariant_feesAreExact` |
+| A fee that can't be delivered is lost | The splitter takes any ETH (empty `receive`); a failed send stops the sale | `test_fee_undeliveredStopsTheSale` |
+| The fee mixes with the mint money | `withdraw` still sends only mint money | `test_fee_withdrawSendsOnlyTheMintMoney`; invariant `_saleMoneyIsExact` |
+| Another market pays with 2,300 gas (`transfer`) | Empty `receive`: nothing to run | `test_royalty_arrivesEvenWith2300Gas` |
+| The payout is split wrong, or stuck | Fixed addresses, no owner; one payout pays both or neither; the transient lock stops a re-entered payout | `test_split_halfToEachAndTheOddWeiToTheTreasury`, `test_split_refusedPaymentStopsIt`, `test_split_cantRunInsideItself`, `test_splitToken_halfToEach` |
+| The artist's half goes nowhere before the artist acts | It goes to the Seal address the artist's two public keys make (CREATE2); ETH waits there until the artist creates the Seal | `test_split_theArtistsHalfWaitsForTheirSeal`; wallet live test "the artist's keys from the key tool open as the page opens them" |
+| The artist is someone else's contract | The constructor takes only a Seal or an address with no code yet | `test_constructor_theArtistIsASealOrItsAddress` |
+| The launch wires the wrong artist | The launch script works out the artist's Seal from the artist's keys, refuses keys of the wrong size or the treasury's own keys, and checks the live splitter's code and both addresses | `test_refuses_anArtistOnTheTreasurysKeys`, `test_check_catchesAFeeSplitterThatIsNotThisBuildOrPointsElsewhere`, the key-shape cases |
+
+Each new line was then broken in turn, 30 ways, and a test caught 29 at once. In `QuantumBoys`: no
+fee taken; the seller gets the whole price; the fee not sent; the splitter called for a fee of 0;
+an undelivered fee ignored; a refusing seller owed the whole price; a 1% fee; the royalty paid to
+the Boys contract; the royalty asked is the whole price; EIP-2981 not announced; a zero artist
+taken; an artist that is other code taken; the artist's half sent to the treasury. In the
+splitter: all of it to the artist; the halves swapped; a refused payment to either ignored; no
+lock; nothing to split not refused (ETH and tokens); all tokens to the treasury; the artist's
+tokens not sent; no `Split` event. In the launch script: either artist key's size not checked;
+the artist allowed the treasury's keys; the splitter's code not compared; its wiring not checked;
+the plan's artist set to the treasury; the launch paying the treasury as artist.
+
+The one that got through ("an artist that is other code is taken") showed a fault in the test
+tool, not in the contract: **with Foundry 1.8's default `dynamic_test_linking = true`, a test that
+does `vm.expectRevert(...)` then `new X(...)` stops at that expected revert and passes, and none
+of its later lines run.** `new` becomes a `deployCode` cheatcode call, its revert ends the test
+function, and the test counts that as the revert it expected. Four tests had lines that had never
+run: `test_constructor_checksItsAddresses` (only the first of four refusals ran: a renderer with
+no code, an empty sale window and a treasury that is not a Seal were never tried there),
+`test_constructor_theArtistIsASealOrItsAddress` (only the first of three), the registry's
+`test_constructor_rejectsBadInput` (only the first of five) and the renderer's
+`test_refuses_piecesThatDontAddUp` (only the first of five). `foundry.toml` now turns it off, so
+every line runs. All their lines then pass but one: the new artist test made the same Seal twice,
+fixed. With it off, the surviving break fails its test.
+
+Then every check those four tests were meant to cover was broken in turn, 13 ways, and a test
+caught each: in `QuantumBoys`, a factory or a renderer with no code, an empty sale window, a
+treasury that is not a Seal, an artist that is other code; in the registry, launch lists of
+different lengths, an unknown algorithm, a verifier listed twice or with no code; in the renderer,
+any piece size, the wrong number of pieces, a piece of the wrong length, art with the wrong
+hash.
+
+After the fee: 239 contract tests, 32 art builder tests, 47 wallet tests (27 unit, 20 on a live local chain with the real verifiers, one of them
+the artist opening the key tool's keys as the page does) and the local launch
+rehearsal (23,795,035 gas in 8 transactions; a 1 ETH resale paid the seller 0.9 and the
+splitter 0.1, and the payout 0.05 to each) all pass. Sizes: QuantumBoys 11,490 bytes (was 10,995), its deploy
+code 14,556 (it makes the splitter); RoyaltySplitter 1,280. Buying a listed Boy costs
+113k (was 103k): one more call, to the splitter. The linter's notes on the splitter
+(no zero-address check in its constructor; an event after an external call) are met elsewhere:
+`QuantumBoys` checks both addresses before it makes the splitter, and the lock stops a payout from
+running inside itself.
+
 ## Fix before launch, in priority order (as found in v1)
 
 Nothing in `QuantumBoys`, `SealFactory` or `Seal` can be changed after deploy. Only the verifier pointer can change. So anything not fixed before the sale stays broken for the life of the collection.

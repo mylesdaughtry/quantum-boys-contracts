@@ -51,7 +51,7 @@ contract SlhDsaEndToEndTest is Base {
         factory2 = new SealFactory(registry2);
 
         treasury2 = _createSeal("treasury falcon key", "treasury", "createTreasury");
-        boys2 = new QuantumBoys(factory2, renderer, payable(address(treasury2)), mintStart, mintEnd);
+        boys2 = new QuantumBoys(factory2, renderer, payable(address(treasury2)), artist, mintStart, mintEnd);
     }
 
     // ------------------------------------------------------------ fixture

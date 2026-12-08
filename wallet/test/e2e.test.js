@@ -20,6 +20,7 @@ import * as falcon from '../core/falcon.js';
 import * as slh from '../core/slh.js';
 import * as S from '../core/seal.js';
 import { SealWallet, mainSigner, backupSigner, slhSigner } from '../core/wallet.js';
+import { unlock, readBackupCode } from '../core/keystore.js';
 import { readFileSync } from 'node:fs';
 import { deployLocal, ACCOUNTS } from './local-deploy.js';
 
@@ -200,11 +201,66 @@ test('both keys at once: list a Boy, and a buyer buys it', async () => {
   assert.equal(l.blind, true); // listed before the reveal (none is scheduled here)
   assert.equal(await wallet.listingProblem(l), null);
   const before = await chain.balance(st.seal);
+  const splitter = await chain.read(st.boys, 'royaltySplitter');
+  const held = await chain.balance(splitter);
   // the buyer pays the price they confirmed, or nothing
   await assert.rejects(wallet.buy(BUYER, 2, BUYER, { seller: st.seal, price: price - 1n }), /changed since you looked/);
   await wallet.buy(BUYER, 2, BUYER, { seller: st.seal, price });
   assert.equal(await chain.read(st.boys, 'ownerOf', [2]), BUYER);
-  assert.equal(await chain.balance(st.seal), before + price);
+  // the seller's Seal gets 90%, the fee splitter the collection's 10%
+  assert.equal(S.feeOf(price), price / 10n);
+  assert.equal(await chain.balance(st.seal), before + price - S.feeOf(price));
+  assert.equal(await chain.balance(splitter), held + S.feeOf(price));
+});
+
+test("the fee: the wallet's sums are the contract's, and a payout splits it between treasury and artist", async () => {
+  for (const p of [0n, 9n, 19n, 10n ** 18n, 123456789012345678901n]) {
+    assert.equal(await chain.read(st.boys, 'feeOf', [p]), S.feeOf(p));
+  }
+  const splitter = await chain.read(st.boys, 'royaltySplitter');
+  const [to, amount] = await chain.read(st.boys, 'royaltyInfo', [1, 2n * 10n ** 18n]);
+  assert.equal(to, splitter);
+  assert.equal(amount, 2n * 10n ** 17n);
+  assert.equal(await chain.read(splitter, 'treasury'), plan.treasurySeal.toLowerCase());
+  assert.equal(await chain.read(splitter, 'artist'), plan.artistSeal.toLowerCase());
+
+  const held = await chain.balance(splitter);
+  assert.ok(held > 0n, 'the sale above left a fee');
+  const t0 = await chain.balance(plan.treasurySeal);
+  const a0 = await chain.balance(plan.artistSeal);
+  await chain.sendAndWait({ from: BUYER, to: splitter, data: S.call.split() }); // anyone may
+  assert.equal(await chain.balance(splitter), 0n);
+  assert.equal((await chain.balance(plan.artistSeal)) - a0, held / 2n);
+  assert.equal((await chain.balance(plan.treasurySeal)) - t0, held - held / 2n);
+});
+
+test("the artist's keys from the key tool open as the page opens them, and find the Seal their half waits in", async () => {
+  // What the page's openToolKey does: unlock the key tool's Falcon file, check it against its
+  // public key, read the backup code the key tool printed, and work out the Seal from both keys.
+  const { falconKeyFile, backupCode, password } = local.artist;
+  assert.equal(falconKeyFile.info.kind, 'falcon-512');
+  assert.ok(!falconKeyFile.info.role && !falconKeyFile.info.seal && !falconKeyFile.info.chainId, 'a key tool file names no Seal or chain');
+  await assert.rejects(unlock(falconKeyFile, 'not the password'), /wrong password/);
+  const secretKey = await unlock(falconKeyFile, password);
+  const main = mainSigner(wallet.falconVerifier, { publicKey: fromHex(falconKeyFile.info.publicKey), secretKey });
+  assert.equal(main.key.keyHash, falconKeyFile.info.keyHash.toLowerCase());
+  const seed = readBackupCode(backupCode);
+  const backup = slhSigner(wallet.slhVerifier, seed);
+  seed.fill(0);
+
+  const seal = await wallet.sealAddress(main, backup);
+  assert.equal(seal, plan.artistSeal.toLowerCase());
+  const waiting = await chain.balance(seal);
+  assert.ok(waiting > 0n, "the payout above sent the artist's half here");
+  assert.equal(await chain.read(wallet.factory, 'isSeal', [seal]), false);
+
+  const r = await wallet.createSeal(HOLDER, main, backup);
+  assert.equal(r.seal, seal);
+  assert.equal(await chain.read(wallet.factory, 'isSeal', [seal]), true);
+  assert.equal(await chain.balance(seal), waiting, 'creating the Seal keeps what waited at its address');
+  // and it is the artist's: the main key can queue an order in its box
+  const q = await wallet.queue(HOLDER, seal, main, [{ target: BUYER, value: waiting, data: '0x' }]);
+  assert.ok(q, 'the artist queued a payment out');
 });
 
 test('ERC-1271: a both-keys signature is valid, for that hash only', async () => {

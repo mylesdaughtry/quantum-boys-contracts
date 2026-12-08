@@ -17,6 +17,11 @@ v2 applies the fixes from the 86-agent review (`audit/FINDINGS.md`) with the fou
 5. **Art** (decided 2026-12-06): the user's own art, as layers that combine, stored on Ethereum.
    Dormant Boys are grey; hover or tap for the colours. Until the art arrives, stand-in layers are
    used, and the deploy script refuses them on mainnet. See `../art/README.md`.
+6. **The collection's fee** (decided 2026-12-07): 10% of every sale in the built-in market goes to
+   a fee splitter that pays half to the treasury and half to the artist's Seal. Other
+   marketplaces are asked for the same 10% (EIP-2981, `royaltyInfo`); paying it is up to them, and
+   nothing can make a private sale pay it. The treasury uses its half to buy Boys with its own
+   keys (by hand, not by the contract: a contract that buys on its own can be gamed).
 
 **No canary ladder** (decided 2026-12-06): the sale no longer funds the canary ladder in
 `../canary` (its own project), and the launch no longer deploys it. All of the sale money goes to
@@ -27,7 +32,8 @@ how anyone proves a verifier broken.
 
 | File | What it does |
 | --- | --- |
-| `src/QuantumBoys.sol` | The NFT. Mint, reveal, money split, built-in listings, "is it sealed?", metadata. No owner. |
+| `src/QuantumBoys.sol` | The NFT. Mint, reveal, money split, built-in listings with the 10% fee, the royalty other markets are asked for, "is it sealed?", metadata. No owner. |
+| `src/RoyaltySplitter.sol` | Takes the fee (and any royalty other markets pay) and pays it out, half to the treasury, half to the artist's Seal. Anyone can trigger a payout; nobody can send the money anywhere else. QuantumBoys makes it. |
 | `src/QuantumBoysRenderer.sol` | Draws each Boy from the art layers stored on Ethereum (`../art/build/art.bin`, in data contracts): grey when dormant, with a hover page; in colour when sealed; nothing added to the art. |
 | `script/ArtData.sol` | Splits the art file into data contracts (code = STOP, then up to 24,575 bytes). |
 | `src/seal/Seal.sol` | The post-quantum wallet. Main key (Falcon) for daily use, backup key (SLH-DSA) for recovery. Main-key orders wait in "the box" for the wait the holder chose (3 to 30 days); both keys act at once. |
@@ -40,7 +46,7 @@ how anyone proves a verifier broken.
 | `script/rehearse-local.sh` | The whole launch rehearsed on a throwaway local chain, then a trial sale. |
 | `../art/` | The art: your layer files go in `layers/`; `build_art.py` packs them into `build/art.bin`. See `../art/README.md`. |
 | `../wallet/` | The holder's Seal Wallet (a web page) and the key tool the treasury signs with (`cli.js`). See `../wallet/README.md`. |
-| `test/` | 224 tests: NIST vectors for both verifiers, real SLH-DSA keys made by OpenSSL used end to end, the independent v2 review's attacks (`ReviewV2.t.sol`), what happens when a verifier is broken (`BrokenVerifier.t.sol`), the box (`Box.t.sol`), the canary registry (`Registry.t.sol`), the deploy script (`Deploy.t.sol`), the art and renderer (`Renderer.t.sol`, and `ArtBuild.t.sol` for whatever is in `../art/build`), an invariant suite, and a Monte Carlo over random lives of the whole system (`test/invariants/MonteCarlo.t.sol`; results in `audit/montecarlo/RESULTS.md`). |
+| `test/` | 239 tests: NIST vectors for both verifiers, real SLH-DSA keys made by OpenSSL used end to end, the independent v2 review's attacks (`ReviewV2.t.sol`), what happens when a verifier is broken (`BrokenVerifier.t.sol`), the box (`Box.t.sol`), the canary registry (`Registry.t.sol`), the deploy script (`Deploy.t.sol`), the fee and its payout (`Fee.t.sol`), the art and renderer (`Renderer.t.sol`, and `ArtBuild.t.sol` for whatever is in `../art/build`), an invariant suite, and a Monte Carlo over random lives of the whole system (`test/invariants/MonteCarlo.t.sol`; results in `audit/montecarlo/RESULTS.md`). |
 | `audit/` | The reviews: findings, proofs, the v1 draft they target, the v2 review's proofs (`v2-review/`), the Falcon benchmark, the SLH-DSA fixture builder. |
 
 ## How it works
@@ -114,10 +120,12 @@ how anyone proves a verifier broken.
    - *Fixed-price listing:* a signed action calls `QuantumBoys.list(id, price, expiry)` (with the
      main key alone it goes live after the wait, so set the expiry past that). A buyer
      calls `buy(id, to)` with exactly that price; the Boy goes straight from the Seal to `to`. If
-     `to` is the buyer's Seal it stays sealed. The seller is paid (or, if paying fails, the price
-     is set aside for them) before any code of the buyer's runs.
+     `to` is the buyer's Seal it stays sealed. 10% of the price (`feeOf`) goes to the fee
+     splitter; the seller is paid the rest (or, if paying fails, it is set aside for them) before
+     any code of the buyer's runs.
    - Standing marketplace approvals (OpenSea/Blur listings) are not possible for sealed Boys. That
-     is the point: those approvals are controlled by ECDSA keys.
+     is the point: those approvals are controlled by ECDSA keys. Other marketplaces are asked for
+     the same 10% as a royalty (EIP-2981, to the fee splitter); paying it is up to them.
 7. **Lost main key.** The backup key signs `startRecovery(newMain, newBackup)`. After 7 days anyone
    calls `finishRecovery` with the new key's proof of possession. The main key can cancel during
    the 7 days with a cancel signed in advance for a watchtower (`cancelRecoveryWithSignature`,
@@ -176,8 +184,13 @@ key changes.
 
 - `withdraw()` can be called by anyone and pays only the treasury, which **must be a Seal**: the
   constructor refuses anything else.
-- Listing sales pay the seller at once. If the seller can't take ETH, the money waits for it in
+- Listing sales pay the seller 90% at once. If the seller can't take ETH, it waits for them in
   `proceedsOf` and is never part of the treasury's share.
+- The other 10% goes to the fee splitter (`royaltySplitter()`), with any royalty other markets
+  pay. Anyone calls `split()` (or `splitToken(token)` for a royalty paid in WETH): half to the
+  artist's Seal, the rest (half, plus an odd wei) to the treasury. The artist's Seal is the
+  address that follows from the artist's two keys; it need not exist yet, and whatever arrives
+  waits there until the artist makes it with those keys. Both addresses are fixed at launch.
 
 ## Gas
 
@@ -195,7 +208,7 @@ and the Falcon check is added on top.
 | Queue a main-key order (the signature is checked here) | 107k | about 4.1M |
 | Run it after the wait: move a Boy out / accept an offer / list | 115k / 124k / 121k | no signature |
 | Move a Boy out with both keys, at once (`executeWithBoth`) | 131k | about 6.2M |
-| Buy a listed Boy | 103k | no signature |
+| Buy a listed Boy (the 10% fee included) | 113k | no signature |
 | Sound the alarm (`lockdown`, SLH-DSA) | 58k | about 2.1M |
 | Start recovery (SLH-DSA) | 143k | 2.31M |
 | Finish recovery (new Falcon key; + new backup key) | 79k | about 4.1M; about 6.2M |
@@ -207,10 +220,11 @@ signatures, so the most expensive (about 6.3M) fits far under
 Ethereum's 16,777,216-gas per-transaction cap. ZKNox's experimental Falcon verifier costs about
 0.73M per check; holders can opt in to it (or to an EIP-8052 precompile) once it is listed and past its wait.
 
-Contract sizes (runtime, bytes): QuantumBoys 10,995; Seal 13,298; SealFactory 3,956;
-VerifierRegistry 3,774; FalconVerifier 7,691; SlhDsaVerifier 6,986; renderer 9,324. All are under
-the 24,576 limit. The largest deploy code is SealFactory's, 17,771 (it deploys the Seal
-implementation), under the 49,152 limit. The art itself is data, not code: each data contract
+Contract sizes (runtime, bytes): QuantumBoys 11,490; RoyaltySplitter 1,280; Seal 13,298;
+SealFactory 3,956; VerifierRegistry 3,774; FalconVerifier 7,691; SlhDsaVerifier 6,986; renderer
+9,324. All are under the 24,576 limit. The largest deploy code is SealFactory's, 17,771 (it deploys
+the Seal implementation; QuantumBoys's, which makes the splitter, is 14,556), under the 49,152
+limit. The art itself is data, not code: each data contract
 holds up to 24,575 bytes of it (the stand-in needs one).
 
 ## Still to do before launch
@@ -219,7 +233,9 @@ holds up to 24,575 bytes of it (the stand-in needs one).
   creates the Seal, and drives every action above, plus a command-line key tool for the treasury.
   After the launch, fill in `../wallet/config.js` with the three addresses.
 - **Your inputs:** the treasury's two keys (a Falcon-512 key and an SLH-DSA key, kept apart), the
-  mint dates, and the final original art: layer files in `../art/layers/`, built with
+  artist's two public keys (the artist makes their own pair with the key tool, not the
+  treasury's; only the public halves go into the launch, and their half of the fee goes to the
+  Seal those keys make, forever), the mint dates, and the final original art: layer files in `../art/layers/`, built with
   `python3 -I ../art/build_art.py` (see `../art/README.md`). The verifier bounties (paid to whoever proves a verifier
   broken) launch empty (your call, 2026-12-06); anyone, including the treasury Seal, can add to
   them later with `fund(verifier)`. ETH added can't be taken back.
@@ -232,7 +248,8 @@ holds up to 24,575 bytes of it (the stand-in needs one).
 
 `script/DeployQuantumBoys.s.sol` launches everything, in this order: Falcon verifier, SLH-DSA
 verifier, registry (those two as its launch verifiers), Seal factory, treasury Seal, the art (one
-data contract per 24,575 bytes of `../art/build/art.bin`), renderer, QuantumBoys. The deployer gets no power over any of it; it only pays the gas: 7 transactions
+data contract per 24,575 bytes of `../art/build/art.bin`), renderer, QuantumBoys (which makes the
+fee splitter). The deployer gets no power over any of it; it only pays the gas: 7 transactions
 plus one per art data contract (8 with the stand-in art), about 23M gas in all, measured in the
 local rehearsal with the real verifiers and the stand-in art (about 0.023 ETH at a 1 gwei gas price;
 scale by the price on the day). Your art adds about 216 gas a byte to store, plus about 53,000 per
@@ -251,6 +268,12 @@ First, the treasury's two keys, each made on its own offline machine with the wa
 to `deploy/1/treasury-slh.pub`) and prints a backup code to write on paper. OpenSSL 3.5+ can make
 the SLH-DSA key instead (below).
 
+The artist makes their own two keys the same way, on their own machine, and sends you only the
+two `.pub` files: copy them to `deploy/1/artist-falcon.pub` and `deploy/1/artist-slh.pub`. They
+must not be the treasury's keys (the script refuses that). The artist signs nothing for the
+launch; after it, they make their Seal from those keys in the wallet, at the address `plan()`
+prints, and find their half of the fee there.
+
 Before step 1, check the art file you are about to launch with, whoever built it:
 `python3 -I ../art/build_art.py --check ../art/build/art.bin`. It reads every drawing in the file
 and refuses anything but still SVG shapes and embedded pictures (the art can never be changed
@@ -266,7 +289,7 @@ partial rebuild can leave `out/` holding code compiled differently from what the
    `deploy/1/sign-this.bin`, the 61 bytes both treasury keys sign, and `plan.json`. From here until
    step 3, send nothing else from the deployer: any transaction moves the addresses.
    ```bash
-   EXPECTED_CHAIN_ID=1 TREASURY_FALCON_PK=deploy/1/treasury-falcon.pub TREASURY_SLH_PK=deploy/1/treasury-slh.pub forge script script/DeployQuantumBoys.s.sol:DeployQuantumBoys --sig "plan()" --rpc-url <rpc> --sender <deployer>
+   EXPECTED_CHAIN_ID=1 TREASURY_FALCON_PK=deploy/1/treasury-falcon.pub TREASURY_SLH_PK=deploy/1/treasury-slh.pub ARTIST_FALCON_PK=deploy/1/artist-falcon.pub ARTIST_SLH_PK=deploy/1/artist-slh.pub forge script script/DeployQuantumBoys.s.sol:DeployQuantumBoys --sig "plan()" --rpc-url <rpc> --sender <deployer>
    ```
 2. **Sign** `sign-this.bin` with both treasury keys, offline. Don't trust the planning machine for
    what you sign: the key tool rebuilds the launch message itself from values you check on your
@@ -289,7 +312,7 @@ partial rebuild can leave `out/` holding code compiled differently from what the
    `--slow` stops at a failed transaction. If a run stops partway, run the same command again: it
    keeps what is already there (if it is this build) and carries on.
    ```bash
-   EXPECTED_CHAIN_ID=1 PLAN_NONCE=<from step 1> MINT_START=<unix seconds> MINT_END=<unix seconds> TREASURY_FALCON_PK=deploy/1/treasury-falcon.pub TREASURY_SLH_PK=deploy/1/treasury-slh.pub TREASURY_FALCON_SIG=deploy/1/treasury-falcon.sig TREASURY_SLH_SIG=deploy/1/treasury-slh.sig forge script script/DeployQuantumBoys.s.sol:DeployQuantumBoys --rpc-url <rpc> --account <deployer> --broadcast --slow
+   EXPECTED_CHAIN_ID=1 PLAN_NONCE=<from step 1> MINT_START=<unix seconds> MINT_END=<unix seconds> TREASURY_FALCON_PK=deploy/1/treasury-falcon.pub TREASURY_SLH_PK=deploy/1/treasury-slh.pub TREASURY_FALCON_SIG=deploy/1/treasury-falcon.sig TREASURY_SLH_SIG=deploy/1/treasury-slh.sig ARTIST_FALCON_PK=deploy/1/artist-falcon.pub ARTIST_SLH_PK=deploy/1/artist-slh.pub forge script script/DeployQuantumBoys.s.sol:DeployQuantumBoys --rpc-url <rpc> --account <deployer> --broadcast --slow
    ```
    Add `--verify` (with an Etherscan API key) to publish the sources.
 4. **Re-check** the live contracts, read-only, before announcing them: the same variables, plus
@@ -298,7 +321,7 @@ partial rebuild can leave `out/` holding code compiled differently from what the
 
 What it checks, refusing on any failure:
 - **Before sending:** the chain; the mint dates (seconds, in the future, end after start); the
-  key and signature sizes; the deployer's nonce against the plan; the art file (an art file, no
+  key and signature sizes (the artist's keys too, which must not be the treasury's); the deployer's nonce against the plan; the art file (an art file, no
   two Boys alike, and the stand-in refused on mainnet always, and on a test network unless
   `ALLOW_PLACEHOLDER_ART=true`); every transaction fits Ethereum's 2^24 gas cap, with forge's 30%
   margin.
@@ -307,7 +330,8 @@ What it checks, refusing on any failure:
   unused; the Falcon verifier accepts NIST's test vector and refuses it altered; the SLH-DSA
   verifier accepts an OpenSSL signature and refuses it altered; both are launch verifiers,
   trusted, not frozen; the renderer holds exactly the art file (each data contract checked byte
-  for byte; no stand-in on mainnet); QuantumBoys is wired and dated as given and unused; and a
+  for byte; no stand-in on mainnet); QuantumBoys is wired and dated as given and unused; the fee
+  splitter is this build and pays the treasury and the Seal on the artist's keys; and a
   trial sale in a throwaway copy of the chain: a Boy minted into the treasury is sealed, one minted
   to a plain wallet is not, the treasury gets all of the money, both Boys render within one
   transaction, and so does the Boy with the most to draw after a reveal, dormant and sealed.
@@ -315,7 +339,8 @@ What it checks, refusing on any failure:
 **Rehearse it:** `bash script/rehearse-local.sh` runs all four steps on a throwaway local chain
 with both real verifiers and throwaway treasury keys (Falcon from the wallet's key tool, SLH-DSA
 from OpenSSL), re-checks, prints the gas the launch used, then sells two Boys on the live
-contracts. (The deploy script's `DRY_RUN`, a stand-in Falcon verifier refused on any chain but a
+contracts and resells one in the built-in market: 10% to the fee splitter, then half each to the
+treasury and the artist's Seal address. (The deploy script's `DRY_RUN`, a stand-in Falcon verifier refused on any chain but a
 local one, is no longer needed for this.)
 
 ## Run
@@ -353,8 +378,9 @@ when your art goes in; `test/ArtBuild.t.sol` checks whatever is in `../art/build
    compact NTT form; the SLH-DSA key is 32 hash bytes)? Can anyone freeze a sound verifier, steal
    a proof from the mempool, or drain a bounty they didn't earn? Can an open listing reach any
    Seal that didn't opt in?
-5. `QuantumBoys` money: treasury and listing proceeds, exactly. `buy` pays the seller before it
-   calls the buyer, and `mint`, `buy`, `withdraw` and `claimProceeds` share one transient lock
+5. `QuantumBoys` money: treasury, listing proceeds and the 10% fee, exactly; and
+   `RoyaltySplitter` (new 2026-12-07): can its payout be stalled, sent elsewhere, or split other
+   than half and half? `buy` pays the fee and the seller before it calls the buyer, and `mint`, `buy`, `withdraw` and `claimProceeds` share one transient lock
    (both since audit run 2, QB-5).
 6. `FalconVerifier`: the encodings, the NIST vectors, and ZKNox's core (`ZKNOX_falcon_core.sol`,
    `ZKNOX_HashToPoint.sol`, the NTT files) itself, which ZKNox marks as not yet audited.
@@ -362,8 +388,8 @@ when your art goes in; `test/ArtBuild.t.sol` checks whatever is in `../art/build
    which its author marks as unaudited. Its halmos proofs (`../vendor/slhdsa-solidity/PROOF.md`) were
    run with solc 0.8.37; this project compiles it with 0.8.36, so here only the tests cover the
    bytecode.
-8. `script/DeployQuantumBoys.s.sol`: can any check pass when it shouldn't? It makes 60 checks.
-   58 were removed in turn, and each time a test failed. 18 of those always hold with this code, so
+8. `script/DeployQuantumBoys.s.sol`: can any check pass when it shouldn't? It makes 65 checks.
+   63 were removed in turn, and each time a test failed. 20 of those always hold with this code, so
    their tests fake a bad answer (a mocked call, or a stand-in that burns gas) to show the check
    stops the launch. The other 2 check the script's own arithmetic, and no test can make them fail
    without changing the script: the Falcon key conversion agrees with NIST's vector decoding (the

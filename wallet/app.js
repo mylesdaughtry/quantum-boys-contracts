@@ -366,6 +366,9 @@ async function newMainKeyFile(seal, backupKey, label, pick, made = null) {
 
 async function openKey(file) {
   const info = file?.info;
+  // A Falcon key made with the key tool (cli.js falcon-keygen), as the artist's is before the
+  // launch: it names no chain and no Seal yet.
+  if (info?.kind === 'falcon-512' && !info.role && !info.seal && !info.chainId) return openToolKey(file);
   const isFalcon = info?.kind === 'falcon-512';
   const isSlhMain = info?.kind === 'slh-dsa-sha2-128s' && info?.role === 'main';
   if (!isFalcon && !isSlhMain) throw new Error('That is not a Quantum Boys main key file.');
@@ -384,6 +387,31 @@ async function openKey(file) {
   // The Seal it names must be one the pinned factory made, or the one these keys make with it.
   const { seal } = await busy('Checking its Seal…', () => app.wallet.checkKeyFile(info, signer.key));
   Object.assign(app, { file, main: signer, mode: 'main', seal });
+  await refresh();
+  return true;
+}
+
+/**
+ * A main key made with the key tool (the artist's, say, made before the launch so its public half
+ * could go into it): asks its password and the backup code the key tool printed with the backup
+ * key, works out the Seal both keys make with the pinned factory, and saves the main key as this
+ * page's key file for that Seal. Then it is open like any other; if the Seal isn't made yet, the
+ * page offers to make it, and whatever was sent to its address is there.
+ */
+async function openToolKey(file) {
+  const info = file.info;
+  const password = await askPassword('Password of the key you made with the key tool');
+  const secret = await busy('Opening the key file…', () => unlock(file, password));
+  const signer = mainSigner(app.wallet.falconVerifier, { publicKey: fromHex(info.publicKey), secretKey: secret });
+  if (signer.key.keyHash !== String(info.keyHash).toLowerCase()) throw new Error('The key file is damaged (its key does not match its public key).');
+  const backup = await askBackup(
+    'This key was made with the key tool, so it names no Seal yet. Type the backup code the key tool printed with your backup key: your Seal follows from both keys.',
+    null,
+    app.wallet.slhVerifier,
+  );
+  const made = { kind: 'falcon-512', signer, secret, publicKey: info.publicKey };
+  const { file: pageFile, seal } = await newMainKeyFile(null, backup.key, 'from the key tool', null, made);
+  Object.assign(app, { file: pageFile, main: signer, mode: 'main', seal });
   await refresh();
   return true;
 }
@@ -773,11 +801,12 @@ async function listBoy(id) {
   const price = h('input', { class: 'w110', placeholder: '0.1' });
   const days = h('input', { type: 'number', min: 1, max: 365, value: 14, class: 'w90' });
   await dialog(`Sell Boy #${id}`, [
-    h('p', { class: 'dim' }, `A fixed-price listing in the Boys contract itself. The buyer pays exactly this; the money comes to your Seal. The listing ends if the Boy moves, at the end date, if you end it, or if your Seal changes a key or sounds the alarm. A listing made before the reveal ends for good once the reveal is scheduled. Through the box it starts after your wait (${fmtDays(app.state.orderDelay)}), so leave room in the end date.`),
+    h('p', { class: 'dim' }, `A fixed-price listing in the Boys contract itself. The buyer pays exactly this: 90% comes to your Seal, and 10% is the collection's fee (half to the treasury, half to the artist). The listing ends if the Boy moves, at the end date, if you end it, or if your Seal changes a key or sounds the alarm. A listing made before the reveal ends for good once the reveal is scheduled. Through the box it starts after your wait (${fmtDays(app.state.orderDelay)}), so leave room in the end date.`),
     h('div', { class: 'row' }, h('label', {}, 'Price (ETH)', price), h('label', {}, 'Days it stays up', days)),
   ], [CANCEL, { label: 'Next', value: true, cls: 'primary', check: () => { if (parseEth(price.value) === 0n) throw new Error('The price must be more than 0.'); } }]);
   const expiry = (await app.chain.now()) + BigInt(Math.max(1, Number(days.value))) * 86400n;
-  return act(`List Boy #${id} for ${fmtEth(parseEth(price.value))} ETH until ${when(expiry)}`, [app.wallet.listCall(id, parseEth(price.value), expiry)]);
+  const p = parseEth(price.value);
+  return act(`List Boy #${id} for ${fmtEth(p)} ETH until ${when(expiry)} (you get ${fmtEth(p - S.feeOf(p))} ETH after the 10% fee)`, [app.wallet.listCall(id, p, expiry)]);
 }
 
 async function sendEth() {
@@ -1147,6 +1176,7 @@ async function lookUpListing() {
   };
   $('buy-info').replaceChildren(
     h('p', {}, `Boy #${id}: ${fmtEth(l.price)} ETH, from ${addr(l.seller)}${sellerIsSeal ? ' (a Seal)' : ''}, until ${when(l.expiry)}.`),
+    h('p', { class: 'dim' }, `You pay exactly the price. ${fmtEth(S.feeOf(l.price))} ETH of it is the collection's 10% fee (half to the treasury, half to the artist); the seller gets the rest.`),
     ...(l.blind ? [h('p', { class: 'dim' }, 'Listed before the reveal. If the reveal is scheduled before your purchase lands, the purchase is refused (your money stays with you).')] : []),
     h('div', { class: 'row' },
       h('button', { class: 'primary', disabled: !app.state, onclick: () => run(`Buy Boy #${id}`, needAccount(() => buy(app.seal))) }, 'Buy into my Seal'),

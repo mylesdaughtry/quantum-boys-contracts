@@ -2,11 +2,13 @@
 
 For the audit firm. One page on what to audit, how to run it, and what is already known.
 
-**Status:** not deployed anywhere. **Version to audit:** the second freeze of 2026-12-07, git tag `audit-freeze-2026-12-07b`: the 1,037 files
-listed in `FREEZE-2026-12-07b.sha256` (SHA-256 of its list: `3010082192654e9fe2b0cea06f3dbc9d1b2b7c8cefc64f3730ae778b61437891`).
-To check your copy, from the project folder: `tail -n +5 contracts/audit/FREEZE-2026-12-07b.sha256 | shasum -a 256 -c`.
-It adds the fixes for outside audit 1 and the holder's wait to the first freeze of that day (tag
-`audit-freeze-2026-12-07`, list `FREEZE-2026-12-07.sha256`, kept for reference).
+**Status:** not deployed anywhere. **Version to audit:** the third freeze of 2026-12-07, git tag `audit-freeze-2026-12-07c`: the 1,039 files
+listed in `FREEZE-2026-12-07c.sha256` (SHA-256 of its list: `d7c163ca066a6abb0f154bdaa797a8e84f29032924f6c51e868a194c03d92616`).
+To check your copy, from the project folder: `tail -n +5 contracts/audit/FREEZE-2026-12-07c.sha256 | shasum -a 256 -c`.
+It adds the collection's fee (item 7 below) and the test setting in `foundry.toml` to the second
+freeze (tag `audit-freeze-2026-12-07b`, list `FREEZE-2026-12-07b.sha256`), which added the fixes
+for outside audit 1 and the holder's wait to the first (tag `audit-freeze-2026-12-07`, list
+`FREEZE-2026-12-07.sha256`). Both earlier lists are kept for reference.
 Build outputs, `node_modules`, this file and the out-of-scope `canary/` are not in the list. The two
 vendored libraries' own git histories are kept beside them as `.git-upstream`, outside the repository.
 
@@ -23,7 +25,7 @@ at launch. The design in full: `../README.md`.
 
 | Part | Files | Size |
 | --- | --- | --- |
-| Contracts | `contracts/src/` (QuantumBoys, QuantumBoysRenderer, seal/Seal, seal/SealFactory, seal/VerifierRegistry, seal/PQVerify, verifiers/FalconVerifier, verifiers/SlhDsaVerifier, interfaces) | about 1,800 lines |
+| Contracts | `contracts/src/` (QuantumBoys, RoyaltySplitter, QuantumBoysRenderer, seal/Seal, seal/SealFactory, seal/VerifierRegistry, seal/PQVerify, verifiers/FalconVerifier, verifiers/SlhDsaVerifier, interfaces) | about 1,800 lines |
 | Launch | `contracts/script/DeployQuantumBoys.s.sol`, `script/ArtData.sol`, `script/rehearse-local.sh` | about 860 lines |
 | Verifier libraries (vendored, unaudited by their authors' account) | `vendor/ETHFALCON/src` (ZKNox, commit `5d60fa1`): what `FalconVerifier` imports, `ZKNOX_falcon_core.sol`, `ZKNOX_HashToPoint.sol` and the NTT files. `vendor/slhdsa-solidity/src` (SKALE, commit `30b9d8b`): `SLHDSA.sol`, the SHA2-128s path | about 3,000 lines in all, a part of it used |
 | Art builder | `art/build_art.py` (Python, standard library only): cleans the owner's SVG/PNG layers and packs the art file the contracts store | about 900 lines |
@@ -57,7 +59,13 @@ OpenZeppelin's ERC-721 IS in scope).
 6. **The art path:** the builder's allow-lists (it was a deny-list until 2026-12-06 and was broken;
    see below), the renderer's reads across data contracts, and what marketplaces are asked to show
    (the picture, and an HTML hover page with a Content-Security-Policy).
-7. **The wallet:** the digests it signs against the contracts' own, the key file and paper backup
+7. **The collection's fee (new 2026-12-07, after outside audit 1):** 10% of every sale in the
+   built-in market to `RoyaltySplitter`, which anyone can trigger to pay half to the artist's Seal
+   and the rest to the treasury (`split`, `splitToken`); `royaltyInfo` (EIP-2981) asks other
+   marketplaces for the same. Can the fee be skipped in the built-in market, stall a sale or a
+   payout, or reach anyone else? The artist's Seal may not exist at launch (its address follows
+   from the artist's keys); the launch script checks it. KNOWN-STATE D14, A22 to A24.
+8. **The wallet:** the digests it signs against the contracts' own, the key file and paper backup
    code, the Falcon conversions, the page's Content-Security-Policy, and the `@noble` packages
    (`@noble/post-quantum` is not independently audited and its Falcon signing makes no
    side-channel claim).
@@ -83,10 +91,13 @@ python3 -I art/test_build_art.py
 cd wallet && node --test test/core.test.js test/e2e.test.js
 ```
 
-- On 2026-12-07, after the fixes for outside audit 1, all pass: 224 contract tests, 32 art builder
-  tests, 26 wallet unit tests and 18 wallet tests on a live local chain with the real verifiers;
-  the rehearsal; and the Monte Carlo
-  (a million random actions, `montecarlo/RESULTS.md`).
+- On 2026-12-07, after the fixes for outside audit 1 and the collection's fee, all pass: 239
+  contract tests, 32 art builder tests, 27 wallet unit tests and 20 wallet tests on a live local
+  chain with the real verifiers; the rehearsal; and the Monte Carlo
+  (a million random actions, `montecarlo/RESULTS.md`; run before the fee, which its invariants
+  now also check).
+- `foundry.toml` turns off Foundry 1.8's `dynamic_test_linking`. With it on, a test that expects
+  a contract creation to revert stops there and passes, and its later lines never run.
 - `rehearse-local.sh` runs the whole launch on a throwaway local chain with the real verifiers:
   plan, the treasury signs offline with both keys, run, re-check, a trial sale.
 - Always `forge build --force` before trusting a result that compares deployed code with the
@@ -117,7 +128,10 @@ Open and known, not for you to find again:
 - Whoever builds the reveal block can choose which Boy gets the rarest art (run 2, QB-16; KNOWN-STATE
   A21). The owner kept the block-hash reveal as a known limit, written in the README. The reveal
   block is now 70 blocks after scheduling, past the proposers Ethereum names in advance.
-- Money: `buy` pays the seller before it calls the buyer, and `mint`, `buy`, `withdraw`,
+- The fee is certain only in the built-in market; other marketplaces pay it only if they choose
+  to, and private sales pay nothing (KNOWN-STATE A22). The treasury buys Boys with its half by
+  hand; nothing in the contracts does that (A24).
+- Money: `buy` pays the fee and the seller before it calls the buyer, and `mint`, `buy`, `withdraw`,
   `claimProceeds` share one transient lock (since run 2). Listings made before the reveal end when
   it is scheduled. A canary proof waits 32 blocks between commit and reveal.
 

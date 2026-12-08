@@ -49,6 +49,8 @@ contract DeployTest is Test {
         a.slhPk = abi.encodePacked(keccak256("treasury slh-dsa public key"));
         a.falconSig = bytes.concat(new bytes(1063), hex"01");
         a.slhSig = bytes.concat(new bytes(7855), hex"02");
+        a.artistFalconPk = dryRun ? bytes("dry-run artist falcon key") : s.falconKeyToCompact(_nistPk(2));
+        a.artistSlhPk = abi.encodePacked(keccak256("artist slh-dsa public key"));
         a.art = vm.readFileBinary(STAND_IN_ART);
     }
 
@@ -128,6 +130,17 @@ contract DeployTest is Test {
         assertEq(d.factory.createDigest(p.main, p.backup, s.TREASURY_ORDER_DELAY()), p.digest);
         assertEq(d.treasury.orderDelay(), 7 days, "the treasury waits a week");
         assertEq(d.boys.treasury(), p.treasury);
+        // the fee: half to the treasury, half to the artist's Seal, which follows from the artist's keys
+        assertEq(address(d.splitter), address(d.boys.royaltySplitter()));
+        assertEq(d.splitter.treasury(), p.treasury);
+        assertEq(d.splitter.artist(), p.artist);
+        assertEq(
+            p.artist,
+            d.factory.sealAddress(
+                Seal.Key(d.falcon, keccak256(a.artistFalconPk)), Seal.Key(d.slh, keccak256(a.artistSlhPk))
+            )
+        );
+        assertEq(p.artist.code.length, 0, "the artist makes their Seal later");
         assertTrue(d.registry.isTrustedFor(d.falcon, 1) && d.registry.isTrustedFor(d.slh, 2));
         assertEq(d.registry.bountyOf(d.falcon) + d.registry.bountyOf(d.slh), 0, "bounties launch empty");
         assertEq(vm.getNonce(deployer), 7 + ArtData.count(a.art.length, ArtData.CHUNK), "one transaction per step");
@@ -354,6 +367,34 @@ contract DeployTest is Test {
         a = _inputs(false);
         a.falconPk = _nistPk(1); // not converted
         vm.expectRevert(bytes("treasury Falcon key: wrong length"));
+        s.deploy(a);
+
+        a = _inputs(false);
+        a.artistSlhPk = new bytes(31);
+        vm.expectRevert(bytes("artist SLH-DSA key: want the raw 32 bytes (PK.seed then PK.root)"));
+        s.deploy(a);
+
+        a = _inputs(false);
+        a.artistFalconPk = _nistPk(2); // not converted
+        vm.expectRevert(bytes("artist Falcon key: wrong length"));
+        s.deploy(a);
+    }
+
+    /// The artist's Seal must not share a key with the treasury (then a stolen key would open both,
+    /// and with both keys the same, the "artist" would be the treasury itself).
+    function test_refuses_anArtistOnTheTreasurysKeys() public {
+        DeployQuantumBoys.Inputs memory a = _inputs(false);
+        a.artistFalconPk = a.falconPk;
+        vm.expectRevert(bytes("the artist's Seal needs its own keys, not the treasury's"));
+        s.deploy(a);
+        a = _inputs(false);
+        a.artistSlhPk = a.slhPk;
+        vm.expectRevert(bytes("the artist's Seal needs its own keys, not the treasury's"));
+        s.deploy(a);
+        a = _inputs(true);
+        a.artistFalconPk = a.falconPk;
+        a.artistSlhPk = a.slhPk;
+        vm.expectRevert(bytes("the artist's Seal needs its own keys, not the treasury's"));
         s.deploy(a);
     }
 
@@ -591,6 +632,27 @@ contract DeployTest is Test {
         _checkWith(d, a, "QuantumBoys wiring");
     }
 
+    /// The fee splitter is this build, and pays the treasury and the Seal on the artist's keys.
+    function test_check_catchesAFeeSplitterThatIsNotThisBuildOrPointsElsewhere() public {
+        (DeployQuantumBoys.Deployment memory d, DeployQuantumBoys.Inputs memory a) = _launch(true);
+        address sp = address(d.splitter);
+        bytes memory original = sp.code;
+        bytes memory code = bytes.concat(original);
+        code[code.length - 10] ^= 0x01;
+        vm.etch(sp, code);
+        _check(d, a, "RoyaltySplitter: code differs from this build");
+        vm.etch(sp, original);
+
+        address other = makeAddr("other");
+        vm.mockCall(sp, abi.encodeWithSignature("artist()"), abi.encode(other));
+        _checkWith(d, a, "fee splitter: not the treasury and the artist's Seal");
+        vm.mockCall(sp, abi.encodeWithSignature("treasury()"), abi.encode(other));
+        _checkWith(d, a, "fee splitter: not the treasury and the artist's Seal");
+        // checked against other artist keys than the ones it was launched with
+        a.artistSlhPk = abi.encodePacked(keccak256("someone else's slh-dsa key"));
+        _check(d, a, "fee splitter: not the treasury and the artist's Seal");
+    }
+
     /// The treasury waits the week both treasury keys signed for (TREASURY_ORDER_DELAY).
     function test_check_catchesATreasuryWaitOtherThanPlanned() public {
         (DeployQuantumBoys.Deployment memory d, DeployQuantumBoys.Inputs memory a) = _launch(true);
@@ -690,15 +752,18 @@ contract DeployTest is Test {
         bytes memory slhSig = bytes.concat(new bytes(7855), hex"02");
         vm.writeFileBinary(string.concat(dir, "/slh.pub"), slhPk);
         vm.writeFileBinary(string.concat(dir, "/slh.sig"), slhSig);
+        vm.writeFileBinary(string.concat(dir, "/artist-slh.pub"), abi.encodePacked(keccak256("artist slh-dsa public key")));
 
         vm.setEnv("DRY_RUN", "true");
         vm.setEnv("ART_FILE", STAND_IN_ART);
         vm.setEnv("DEPLOYER", vm.toString(deployer));
         vm.setEnv("TREASURY_SLH_PK", string.concat(dir, "/slh.pub"));
+        vm.setEnv("ARTIST_SLH_PK", string.concat(dir, "/artist-slh.pub"));
         s.plan();
         DeployQuantumBoys.Plan memory p = s.planned();
         assertEq(vm.readFileBinary("deploy/31337/sign-this.bin"), p.message);
         assertEq(vm.parseJsonAddress(vm.readFile("deploy/31337/plan.json"), ".treasurySeal"), p.treasury);
+        assertEq(vm.parseJsonAddress(vm.readFile("deploy/31337/plan.json"), ".artistSeal"), p.artist);
 
         vm.setEnv("PLAN_NONCE", "0");
         vm.setEnv("MINT_START", vm.toString(vm.getBlockTimestamp() + 1 days));
@@ -712,8 +777,10 @@ contract DeployTest is Test {
         vm.setEnv("QB_BOYS", vm.toString(address(d.boys)));
         s.verifyDeployment();
         assertEq(address(s.deployed().treasury), p.treasury);
+        assertEq(s.deployed().splitter.artist(), p.artist);
 
         vm.removeFile(string.concat(dir, "/slh.pub"));
+        vm.removeFile(string.concat(dir, "/artist-slh.pub"));
         vm.removeFile(string.concat(dir, "/slh.sig"));
         vm.removeFile("deploy/31337/sign-this.bin");
         vm.removeFile("deploy/31337/plan.json");
