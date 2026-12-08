@@ -33,11 +33,11 @@ contract GasTest is Base {
 
         Seal.Key memory main = _key(address(falcon), alicePk);
         Seal.Key memory backup = _key(address(slh), aliceBackupPk);
-        bytes32 d = factory.createDigest(main, backup);
+        bytes32 d = factory.createDigest(main, backup, WAIT);
         bytes memory s1 = _sign(address(falcon), alicePk, d);
         bytes memory s2 = _sign(address(slh), aliceBackupPk, d);
         vm.startSnapshotGas("createSeal (+1 Falcon +1 SLH-DSA check)");
-        Seal seal = Seal(payable(factory.createSeal(main, alicePk, s1, backup, aliceBackupPk, s2)));
+        Seal seal = Seal(payable(factory.createSeal(main, alicePk, s1, backup, aliceBackupPk, s2, WAIT)));
         _measure("createSeal (+1 Falcon +1 SLH-DSA check)");
 
         vm.prank(alice);

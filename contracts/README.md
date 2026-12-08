@@ -30,7 +30,7 @@ how anyone proves a verifier broken.
 | `src/QuantumBoys.sol` | The NFT. Mint, reveal, money split, built-in listings, "is it sealed?", metadata. No owner. |
 | `src/QuantumBoysRenderer.sol` | Draws each Boy from the art layers stored on Ethereum (`../art/build/art.bin`, in data contracts): grey when dormant, with a hover page; in colour when sealed; nothing added to the art. |
 | `script/ArtData.sol` | Splits the art file into data contracts (code = STOP, then up to 24,575 bytes). |
-| `src/seal/Seal.sol` | The post-quantum wallet. Main key (Falcon) for daily use, backup key (SLH-DSA) for recovery. Main-key orders wait 3 days in "the box"; both keys act at once. |
+| `src/seal/Seal.sol` | The post-quantum wallet. Main key (Falcon) for daily use, backup key (SLH-DSA) for recovery. Main-key orders wait in "the box" for the wait the holder chose (3 to 30 days); both keys act at once. |
 | `src/seal/SealFactory.sol` | Creates Seals (both keys must sign) and keeps the list of real ones. |
 | `src/seal/VerifierRegistry.sol` | Which verifiers are trusted right now. Moves nobody, has no owner and no council. Anyone lists a verifier (30-day wait); anyone who proves one broken with a canary key freezes it and collects its bounty. |
 | `src/seal/PQVerify.sol` | How every signature is checked: domain prefix, fail closed. |
@@ -40,7 +40,7 @@ how anyone proves a verifier broken.
 | `script/rehearse-local.sh` | The whole launch rehearsed on a throwaway local chain, then a trial sale. |
 | `../art/` | The art: your layer files go in `layers/`; `build_art.py` packs them into `build/art.bin`. See `../art/README.md`. |
 | `../wallet/` | The holder's Seal Wallet (a web page) and the key tool the treasury signs with (`cli.js`). See `../wallet/README.md`. |
-| `test/` | 212 tests: NIST vectors for both verifiers, real SLH-DSA keys made by OpenSSL used end to end, the independent v2 review's attacks (`ReviewV2.t.sol`), what happens when a verifier is broken (`BrokenVerifier.t.sol`), the box (`Box.t.sol`), the canary registry (`Registry.t.sol`), the deploy script (`Deploy.t.sol`), the art and renderer (`Renderer.t.sol`, and `ArtBuild.t.sol` for whatever is in `../art/build`), an invariant suite, and a Monte Carlo over random lives of the whole system (`test/invariants/MonteCarlo.t.sol`; results in `audit/montecarlo/RESULTS.md`). |
+| `test/` | 224 tests: NIST vectors for both verifiers, real SLH-DSA keys made by OpenSSL used end to end, the independent v2 review's attacks (`ReviewV2.t.sol`), what happens when a verifier is broken (`BrokenVerifier.t.sol`), the box (`Box.t.sol`), the canary registry (`Registry.t.sol`), the deploy script (`Deploy.t.sol`), the art and renderer (`Renderer.t.sol`, and `ArtBuild.t.sol` for whatever is in `../art/build`), an invariant suite, and a Monte Carlo over random lives of the whole system (`test/invariants/MonteCarlo.t.sol`; results in `audit/montecarlo/RESULTS.md`). |
 | `audit/` | The reviews: findings, proofs, the v1 draft they target, the v2 review's proofs (`v2-review/`), the Falcon benchmark, the SLH-DSA fixture builder. |
 
 ## How it works
@@ -76,18 +76,25 @@ how anyone proves a verifier broken.
    counts, so a later freeze can't lock Boys already sent to a Seal's address.
 4. **Seal a Boy.** Transfer it into the Seal (an ordinary transfer from your current wallet).
 5. **Use a sealed Boy: the box.** An action signed by the main key alone is an *order*. Anyone
-   submits it with `queue`; it waits **3 days** (`ORDER_DELAY`), then anyone calls `run`. Both
+   submits it with `queue`; it waits the Seal's own wait (`orderDelay`), then anyone calls `run`.
+   **The holder picks the wait** when the Seal is made: anything from **3 to 30 days**; the wallet
+   suggests 7 (the owner's decision, 2026-12-07). Both keys sign it with the rest of the creation
+   message; it isn't part of the Seal's address. It changes only by a signed action
+   (`setOrderDelay`): with both keys at once, or by a main-key order that itself waits the current
+   wait, so a thief can't shorten it quietly; orders already waiting keep their time. Both
    keys together act at once (`executeWithBoth`). The signer sets a deadline (it must fall after
-   the 3 days), a relayer fee, optionally which relayer may queue it, and a gas floor. The fee is
+   the wait), a relayer fee, optionally which relayer may queue it, and a gas floor (each call starts with at least that
+   much gas; outside audit 1, OA-2). The fee is
    paid to whoever queued the order, and only when it runs. While an order waits:
    - the main key can tear it up (`cancelOrder`), to undo a mistake;
    - the backup key can sound the alarm (`lockdown`): every waiting order, every listing and every
      outstanding signature dies, and the main key can do nothing (not even cancel a recovery)
-     until a recovery replaces it or both keys lift the lockdown (`endLockdown`). It sounds once
+     until a recovery replaces it, or both keys lift the lockdown (`endLockdown`) or replace
+     either key (a new key never sounded that alarm; outside audit 1, OA-3). It sounds once
      and holds; sounding it again is refused until it is lifted;
    - if someone proves the main key's verifier broken (step 8), nothing waiting can ever run ("jail").
 
-   So a thief with only the main key gets nothing for 3 days, in public, and the owner's backup
+   So a thief with only the main key gets nothing for the whole wait (3 to 30 days), in public, and the owner's backup
    key beats them. If the thief has a *copy* of the main key and the owner still has both keys,
    the owner wins at once: one both-keys action swaps the main key, which kills every waiting
    order. **Who wins a disagreement:** both keys beat one key; with one key each, the backup key
@@ -103,9 +110,9 @@ how anyone proves a verifier broken.
      run counter, and only works during that one signed action, so it dies with the action, even
      if someone runs a second action of the same Seal in the same transaction. An action can't
      start another action of the same Seal from inside it (refused, `Busy`). With the main key
-     alone the offer must still be open 3 days later; with both keys it is accepted at once.
+     alone the offer must still be open when the wait is over; with both keys it is accepted at once.
    - *Fixed-price listing:* a signed action calls `QuantumBoys.list(id, price, expiry)` (with the
-     main key alone it goes live after 3 days, so set the expiry past that). A buyer
+     main key alone it goes live after the wait, so set the expiry past that). A buyer
      calls `buy(id, to)` with exactly that price; the Boy goes straight from the Seal to `to`. If
      `to` is the buyer's Seal it stays sealed. The seller is paid (or, if paying fails, the price
      is set aside for them) before any code of the buyer's runs.
@@ -137,6 +144,17 @@ how anyone proves a verifier broken.
    registry, so no freeze can trap a holder, and a forger would need to break both
    algorithms. If both keys end up on one algorithm (say, after a Falcon break the main key moves to
    SLH-DSA), one break forges both, so then at least one of the two verifiers must still be trusted.
+
+   **What a canary can't catch** (outside audit 1, OA-1; the owner kept the canary as it is,
+   2026-12-07). A canary key is uniformly random and has never signed anything, so only a forgery
+   made from nothing can be shown on one. A break that needs a real key or a real signature to
+   start from (a message the verifier doesn't fully bind, secrets one real signature reveals
+   being reused, recovering a Falcon key from its structure) works on holders' keys but freezes
+   nothing. Against those, each holder's defence is their own Seal: a forged main-key order waits
+   the holder's wait in public, and the backup key (the other algorithm) sounds the alarm. The
+   extension will watch each Seal and sound the holder's pre-signed alarm for them. Not taken:
+   "witness keys", real keys made in a ceremony whose private halves are destroyed, because
+   whoever kept one could freeze a verifier at will and the owner had nobody to share them with.
 9. **New verifiers** (a cheaper Falcon, an EIP-8052 precompile, or a non-Falcon algorithm after a
    Falcon break): anyone lists it, it waits 30 days (during which a canary proof kills it), then
    each holder may opt in with `setMain`. Nobody is moved. Only Falcon-512 and SLH-DSA-SHA2-128s
@@ -173,14 +191,14 @@ and the Falcon check is added on top.
 | --- | --- | --- |
 | Mint 1 / mint 10 | 136k / 377k | no signature |
 | Seal a Boy (transfer in) | 80k | no signature |
-| Create a Seal (Falcon + SLH-DSA) | 231k | about 6.3M |
-| Queue a main-key order (the signature is checked here) | 109k | about 4.1M |
-| Run it 3 days later: move a Boy out / accept an offer / list | 117k / 125k / 118k | no signature |
-| Move a Boy out with both keys, at once (`executeWithBoth`) | 130k | about 6.2M |
-| Buy a listed Boy | 102k | no signature |
-| Sound the alarm (`lockdown`, SLH-DSA) | 78k | about 2.1M |
-| Start recovery (SLH-DSA) | 147k | 2.31M |
-| Finish recovery (new Falcon key; + new backup key) | 83k | about 4.1M; about 6.2M |
+| Create a Seal (Falcon + SLH-DSA) | 256k | about 6.3M |
+| Queue a main-key order (the signature is checked here) | 107k | about 4.1M |
+| Run it after the wait: move a Boy out / accept an offer / list | 115k / 124k / 121k | no signature |
+| Move a Boy out with both keys, at once (`executeWithBoth`) | 131k | about 6.2M |
+| Buy a listed Boy | 103k | no signature |
+| Sound the alarm (`lockdown`, SLH-DSA) | 58k | about 2.1M |
+| Start recovery (SLH-DSA) | 143k | 2.31M |
+| Finish recovery (new Falcon key; + new backup key) | 79k | about 4.1M; about 6.2M |
 | Prove a verifier broken (`prove`: makes the canary key, one check) | | about 4.1M Falcon / 2.21M SLH-DSA |
 
 A main-key action now takes two transactions (queue, then run), but only the first checks a
@@ -189,9 +207,9 @@ signatures, so the most expensive (about 6.3M) fits far under
 Ethereum's 16,777,216-gas per-transaction cap. ZKNox's experimental Falcon verifier costs about
 0.73M per check; holders can opt in to it (or to an EIP-8052 precompile) once it is listed and past its wait.
 
-Contract sizes (runtime, bytes): QuantumBoys 10,995; Seal 12,795; SealFactory 3,122;
+Contract sizes (runtime, bytes): QuantumBoys 10,995; Seal 13,298; SealFactory 3,956;
 VerifierRegistry 3,774; FalconVerifier 7,691; SlhDsaVerifier 6,986; renderer 9,324. All are under
-the 24,576 limit. The largest deploy code is SealFactory's, 16,420 (it deploys the Seal
+the 24,576 limit. The largest deploy code is SealFactory's, 17,771 (it deploys the Seal
 implementation), under the 49,152 limit. The art itself is data, not code: each data contract
 holds up to 24,575 bytes of it (the stand-in needs one).
 
@@ -344,8 +362,8 @@ when your art goes in; `test/ArtBuild.t.sol` checks whatever is in `../art/build
    which its author marks as unaudited. Its halmos proofs (`../vendor/slhdsa-solidity/PROOF.md`) were
    run with solc 0.8.37; this project compiles it with 0.8.36, so here only the tests cover the
    bytecode.
-8. `script/DeployQuantumBoys.s.sol`: can any check pass when it shouldn't? It makes 59 checks.
-   57 were removed in turn, and each time a test failed. 17 of those always hold with this code, so
+8. `script/DeployQuantumBoys.s.sol`: can any check pass when it shouldn't? It makes 60 checks.
+   58 were removed in turn, and each time a test failed. 18 of those always hold with this code, so
    their tests fake a bad answer (a mocked call, or a stand-in that burns gas) to show the check
    stops the launch. The other 2 check the script's own arithmetic, and no test can make them fail
    without changing the script: the Falcon key conversion agrees with NIST's vector decoding (the

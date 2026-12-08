@@ -22,6 +22,8 @@ abstract contract Base is Test {
 
     uint8 constant FALCON = 1;
     uint8 constant SLH = 2;
+    /// The wait test Seals pick for main-key orders: the shortest allowed, which the box tests count on.
+    uint64 constant WAIT = 3 days;
 
     MockPQVerifier falcon;
     MockPQVerifier slh;
@@ -85,13 +87,18 @@ abstract contract Base is Test {
     }
 
     function _sealFor(bytes memory pk, bytes memory backupPk) internal returns (Seal) {
+        return _sealFor(pk, backupPk, WAIT);
+    }
+
+    /// A Seal whose main-key orders wait `wait`.
+    function _sealFor(bytes memory pk, bytes memory backupPk, uint64 wait) internal returns (Seal) {
         Seal.Key memory main = _key(address(falcon), pk);
         Seal.Key memory backup = _key(address(slh), backupPk);
-        bytes32 d = factory.createDigest(main, backup);
+        bytes32 d = factory.createDigest(main, backup, wait);
         return Seal(
             payable(
                 factory.createSeal(
-                    main, pk, _sign(address(falcon), pk, d), backup, backupPk, _sign(address(slh), backupPk, d)
+                    main, pk, _sign(address(falcon), pk, d), backup, backupPk, _sign(address(slh), backupPk, d), wait
                 )
             )
         );
@@ -161,7 +168,7 @@ abstract contract Base is Test {
     /// Main-key-signs `calls`, queues them, waits out the box's delay and runs them.
     function _exec(Seal seal, bytes memory pk, Seal.Call[] memory calls, uint256 fee) internal returns (bytes[] memory) {
         Queued memory q = _queue(seal, pk, calls, fee);
-        vm.warp(vm.getBlockTimestamp() + seal.ORDER_DELAY());
+        vm.warp(vm.getBlockTimestamp() + seal.orderDelay());
         return _run(seal, q);
     }
 

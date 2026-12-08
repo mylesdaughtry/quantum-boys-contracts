@@ -64,6 +64,29 @@ contract Swallower {
     }
 }
 
+/// Records the gas each call hands it, in order.
+contract GasProbe {
+    uint256[] public seen;
+
+    receive() external payable {
+        seen.push(gasleft());
+    }
+
+    fallback() external payable {
+        seen.push(gasleft());
+    }
+
+    function count() external view returns (uint256) {
+        return seen.length;
+    }
+}
+
+contract NoOp {
+    receive() external payable {}
+
+    fallback() external payable {}
+}
+
 contract SealTest is Base {
     Target target;
 
@@ -93,22 +116,22 @@ contract SealTest is Base {
     function test_create_needsBothPossessionSignatures() public {
         Seal.Key memory main = _key(address(falcon), alicePk);
         Seal.Key memory backup = _key(address(slh), aliceBackupPk);
-        bytes32 d = factory.createDigest(main, backup);
+        bytes32 d = factory.createDigest(main, backup, WAIT);
         bytes memory mainSig = _sign(address(falcon), alicePk, d);
         bytes memory backupSig = _sign(address(slh), aliceBackupPk, d);
 
         vm.expectRevert(SealFactory.BadSignature.selector);
-        factory.createSeal(main, alicePk, mainSig, backup, aliceBackupPk, mainSig);
+        factory.createSeal(main, alicePk, mainSig, backup, aliceBackupPk, mainSig, WAIT);
         vm.expectRevert(SealFactory.BadSignature.selector);
-        factory.createSeal(main, alicePk, backupSig, backup, aliceBackupPk, backupSig);
+        factory.createSeal(main, alicePk, backupSig, backup, aliceBackupPk, backupSig, WAIT);
         vm.expectRevert(SealFactory.BadKey.selector);
-        factory.createSeal(main, bytes("other key"), mainSig, backup, aliceBackupPk, backupSig);
+        factory.createSeal(main, bytes("other key"), mainSig, backup, aliceBackupPk, backupSig, WAIT);
         vm.expectRevert(SealFactory.BadKey.selector);
-        factory.createSeal(main, alicePk, mainSig, backup, bytes("other backup"), backupSig);
+        factory.createSeal(main, alicePk, mainSig, backup, bytes("other backup"), backupSig, WAIT);
 
-        factory.createSeal(main, alicePk, mainSig, backup, aliceBackupPk, backupSig);
+        factory.createSeal(main, alicePk, mainSig, backup, aliceBackupPk, backupSig, WAIT);
         vm.expectRevert(SealFactory.SealExists.selector);
-        factory.createSeal(main, alicePk, mainSig, backup, aliceBackupPk, backupSig);
+        factory.createSeal(main, alicePk, mainSig, backup, aliceBackupPk, backupSig, WAIT);
     }
 
     function test_create_refusesBadKeys_andSealAddressAgrees() public {
@@ -131,16 +154,16 @@ contract SealTest is Base {
         factory.sealAddress(Seal.Key(address(falcon), 0), backup);
         // createSeal refuses the same way
         vm.expectRevert(SealFactory.Untrusted.selector);
-        factory.createSeal(main, alicePk, "", _key(address(falcon), aliceBackupPk), aliceBackupPk, "");
+        factory.createSeal(main, alicePk, "", _key(address(falcon), aliceBackupPk), aliceBackupPk, "", WAIT);
     }
 
     function test_implementation_cannotBeUsed() public {
         Seal impl = Seal(payable(factory.implementation()));
         vm.expectRevert(Seal.NotFactory.selector);
-        impl.initialize(_key(address(falcon), alicePk), _key(address(slh), aliceBackupPk));
+        impl.initialize(_key(address(falcon), alicePk), _key(address(slh), aliceBackupPk), WAIT);
         vm.prank(address(factory));
         vm.expectRevert(Seal.AlreadyInitialized.selector);
-        impl.initialize(_key(address(falcon), alicePk), _key(address(slh), aliceBackupPk));
+        impl.initialize(_key(address(falcon), alicePk), _key(address(slh), aliceBackupPk), WAIT);
         assertFalse(impl.isProtected());
     }
 
@@ -148,7 +171,7 @@ contract SealTest is Base {
         Seal seal = _aliceSeal();
         vm.prank(address(factory));
         vm.expectRevert(Seal.AlreadyInitialized.selector);
-        seal.initialize(_key(address(falcon), bytes("x")), _key(address(slh), bytes("y")));
+        seal.initialize(_key(address(falcon), bytes("x")), _key(address(slh), bytes("y")), WAIT);
     }
 
     // ------------------------------------------------------------ main-key orders (the box)
@@ -156,7 +179,7 @@ contract SealTest is Base {
     /// Queues `calls` with the main key, waits, and expects the run to revert.
     function _runReverts(Seal seal, bytes memory pk, Seal.Call[] memory calls) internal {
         Queued memory q = _queue(seal, pk, calls);
-        vm.warp(vm.getBlockTimestamp() + seal.ORDER_DELAY());
+        vm.warp(vm.getBlockTimestamp() + seal.orderDelay());
         vm.expectRevert();
         _run(seal, q);
     }
@@ -213,7 +236,7 @@ contract SealTest is Base {
         // and the run must name the same terms the order was queued with
         uint256 n = seal.nonce();
         seal.queue(calls, terms, alicePk, sig);
-        vm.warp(vm.getBlockTimestamp() + seal.ORDER_DELAY());
+        vm.warp(vm.getBlockTimestamp() + seal.orderDelay());
         changed = Seal.Terms(terms.deadline, 0.02 ether, terms.relayer, terms.minGas);
         vm.expectRevert(Seal.NoOrder.selector);
         seal.run(calls, changed, n);
@@ -252,7 +275,7 @@ contract SealTest is Base {
         vm.prank(relayer);
         seal.queue(calls, terms, alicePk, sig);
         // anyone can run it once it's ready; the relayer who queued it is the one paid
-        vm.warp(vm.getBlockTimestamp() + seal.ORDER_DELAY());
+        vm.warp(vm.getBlockTimestamp() + seal.orderDelay());
         uint256 bobBefore = bob.balance;
         vm.prank(bob);
         seal.run(calls, terms, 0);
@@ -268,7 +291,7 @@ contract SealTest is Base {
         terms.minGas = 500_000;
         bytes memory sig = _signExec(seal, alicePk, calls, terms);
         bytes32 id = seal.queue(calls, terms, alicePk, sig);
-        vm.warp(vm.getBlockTimestamp() + seal.ORDER_DELAY());
+        vm.warp(vm.getBlockTimestamp() + seal.orderDelay());
         vm.expectRevert(Seal.NotEnoughGas.selector);
         seal.run{gas: 300_000}(calls, terms, 0);
         assertTrue(seal.orders(id).readyAt != 0, "a starved run leaves the order waiting");
@@ -282,7 +305,7 @@ contract SealTest is Base {
         calls[0] = Seal.Call(address(target), 0, abi.encodeCall(Target.set, (7)));
         calls[1] = Seal.Call(address(target), 0, abi.encodeCall(Target.fail, ()));
         Queued memory q = _queue(seal, alicePk, calls);
-        vm.warp(vm.getBlockTimestamp() + seal.ORDER_DELAY());
+        vm.warp(vm.getBlockTimestamp() + seal.orderDelay());
         vm.expectRevert();
         _run(seal, q);
         assertEq(target.value(), 0);
@@ -296,7 +319,7 @@ contract SealTest is Base {
         Seal.Call[] memory calls = _call(address(r), 0, abi.encodeCall(Replayer.go, ()));
         Queued memory q = _queue(seal, alicePk, calls);
         r.store(abi.encodeCall(Seal.run, (q.calls, q.terms, q.nonce)));
-        vm.warp(vm.getBlockTimestamp() + seal.ORDER_DELAY());
+        vm.warp(vm.getBlockTimestamp() + seal.orderDelay());
         _run(seal, q);
         assertEq(r.lastError(), abi.encodeWithSelector(Seal.NoOrder.selector), "inner replay must find no order");
         assertEq(seal.runs(), 1);
@@ -746,6 +769,94 @@ contract SealTest is Base {
         assertTrue(seal.supportsInterface(type(IERC1271).interfaceId));
         assertTrue(seal.supportsInterface(type(IERC721Receiver).interfaceId));
         assertFalse(seal.supportsInterface(0xdeadbeef));
+    }
+
+    // ------------------------------------------------------------ gas floor (outside audit 1, OA-2)
+
+    /// The lowest gas `target.call(data)` succeeds with (bisection; state is put back each try).
+    function _lowestGas(address to, bytes memory data) internal returns (uint256 lo) {
+        lo = 30_000;
+        uint256 hi = 15_000_000;
+        while (lo < hi) {
+            uint256 mid = (lo + hi) / 2;
+            uint256 snap = vm.snapshotState();
+            (bool ok,) = to.call{gas: mid}(data);
+            vm.revertToState(snap);
+            if (ok) hi = mid;
+            else lo = mid + 1;
+        }
+    }
+
+    /// OA-2: the owner signs "each call gets at least minGas". Anyone may run an order, at
+    /// any gas limit; at the lowest one `run` accepts, the call still starts with minGas.
+    function test_gasFloor_run_theCallGetsMinGasAtTheLowestLimit() public {
+        Seal seal = _aliceSeal();
+        vm.deal(address(seal), 1 ether);
+        GasProbe probe = new GasProbe();
+        Seal.Call[] memory calls = _call(address(probe), 1 wei, "");
+        Seal.Terms memory terms = _terms(0);
+        terms.minGas = 200_000;
+        uint256 n = seal.nonce();
+        seal.queue(calls, terms, alicePk, _signExec(seal, alicePk, calls, terms));
+        vm.warp(vm.getBlockTimestamp() + seal.orderDelay());
+
+        bytes memory runCall = abi.encodeCall(Seal.run, (calls, terms, n));
+        uint256 lo = _lowestGas(address(seal), runCall);
+        vm.prank(bob);
+        (bool ran,) = address(seal).call{gas: lo}(runCall);
+        assertTrue(ran);
+        assertGe(probe.seen(0), terms.minGas, "the call got less than minGas");
+    }
+
+    /// The same through executeWithBoth, for a call carrying value and 100,000 bytes of data (the
+    /// copy of the data is paid before the check), for every call of a several-call action, and
+    /// for a floor high enough that the 1/64 the CALL keeps back matters.
+    function test_gasFloor_bothKeys_bigDataAndEveryCall() public {
+        Seal seal = _aliceSeal();
+        vm.deal(address(seal), 1 ether);
+        GasProbe probe = new GasProbe();
+        Seal.Call[] memory calls = new Seal.Call[](3);
+        // The last call is the one the lowest gas limit is tight for, so the big copy goes there.
+        calls[0] = Seal.Call(address(probe), 0, hex"01");
+        calls[1] = Seal.Call(address(probe), 1 wei, "");
+        calls[2] = Seal.Call(address(probe), 1 wei, new bytes(100_000));
+        Seal.Terms memory terms = _terms(0);
+        terms.minGas = 3_000_000;
+        bytes32 d = seal.executeWithBothDigest(calls, terms, seal.nonce());
+        bytes memory both = abi.encodeCall(
+            Seal.executeWithBoth,
+            (calls, terms, alicePk, _sign(address(falcon), alicePk, d), aliceBackupPk, _sign(address(slh), aliceBackupPk, d))
+        );
+
+        uint256 lo = _lowestGas(address(seal), both);
+        (bool ran,) = address(seal).call{gas: lo}(both);
+        assertTrue(ran);
+        assertEq(probe.count(), 3);
+        for (uint256 i; i < 3; ++i) {
+            assertGe(probe.seen(i), terms.minGas, "a call got less than minGas");
+        }
+    }
+
+    /// A floor of zero (the wallet's default) asks for nothing: the relayer needn't leave room for
+    /// it. A floor of one already asks for room for a whole CALL first.
+    function test_gasFloor_zeroAsksForNothingExtra() public {
+        Seal seal = _aliceSeal();
+        NoOp noop = new NoOp();
+        uint256 withoutFloor = _lowestBoth(seal, address(noop), 0);
+        uint256 withFloor = _lowestBoth(seal, address(noop), 1);
+        assertGt(withFloor, withoutFloor + 30_000);
+    }
+
+    function _lowestBoth(Seal seal, address to, uint256 minGas) internal returns (uint256) {
+        Seal.Call[] memory calls = _call(to, 0, "");
+        Seal.Terms memory terms = _terms(0);
+        terms.minGas = minGas;
+        bytes32 d = seal.executeWithBothDigest(calls, terms, seal.nonce());
+        bytes memory both = abi.encodeCall(
+            Seal.executeWithBoth,
+            (calls, terms, alicePk, _sign(address(falcon), alicePk, d), aliceBackupPk, _sign(address(slh), aliceBackupPk, d))
+        );
+        return _lowestGas(address(seal), both);
     }
 }
 

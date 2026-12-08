@@ -2,13 +2,15 @@
 
 Quantum Boys is a collection of 512 NFTs on Ethereum. A Boy can sit in a "Seal", a smart wallet
 that acts only on post-quantum signatures checked on Ethereum: a Falcon-512 main key and an
-SLH-DSA-SHA2-128s backup key. Main-key actions wait 3 days; the backup key can sound an alarm;
-both keys together act at once. Nobody has power over anyone's Seal: no owner, no pause, no upgrade.
+SLH-DSA-SHA2-128s backup key. Main-key actions wait for a time each holder picks (3 to 30 days);
+the backup key can sound an alarm; both keys together act at once. Nobody has power over anyone's Seal: no owner, no pause, no upgrade.
 
 **Not deployed anywhere yet.** Published for review before launch.
 
-This is the Solidity part of the version frozen for audit on 2026-12-07. Every file here is byte for
-byte that version: `FILES.sha256` lists them (`shasum -a 256 -c FILES.sha256`). The holder wallet
+This is the Solidity part of the version frozen for audit on 2026-12-07, second freeze (tag
+`audit-freeze-2026-12-07b`): the first freeze (tag `audit-freeze-2026-12-07`) plus the fixes for an
+outside audit of it and the holder-chosen wait. Every file here is byte for byte that version:
+`FILES.sha256` lists them (`shasum -a 256 -c FILES.sha256`). The holder wallet
 and the art builder are not in this repository, and the art here is a stand-in, not the
 collection's art.
 

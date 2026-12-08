@@ -2,9 +2,11 @@
 
 For the audit firm. One page on what to audit, how to run it, and what is already known.
 
-**Status:** not deployed anywhere. **Version to audit:** the freeze of 2026-12-07, git tag `audit-freeze-2026-12-07`: the 1,036 files
-listed in `FREEZE-2026-12-07.sha256` (SHA-256 of its list: `1d1ea61de984f1688df99df9a2becd5f2b28253b5b5afa36ff62e823993d5f75`).
-To check your copy, from the project folder: `tail -n +5 contracts/audit/FREEZE-2026-12-07.sha256 | shasum -a 256 -c`.
+**Status:** not deployed anywhere. **Version to audit:** the second freeze of 2026-12-07, git tag `audit-freeze-2026-12-07b`: the 1,037 files
+listed in `FREEZE-2026-12-07b.sha256` (SHA-256 of its list: `3010082192654e9fe2b0cea06f3dbc9d1b2b7c8cefc64f3730ae778b61437891`).
+To check your copy, from the project folder: `tail -n +5 contracts/audit/FREEZE-2026-12-07b.sha256 | shasum -a 256 -c`.
+It adds the fixes for outside audit 1 and the holder's wait to the first freeze of that day (tag
+`audit-freeze-2026-12-07`, list `FREEZE-2026-12-07.sha256`, kept for reference).
 Build outputs, `node_modules`, this file and the out-of-scope `canary/` are not in the list. The two
 vendored libraries' own git histories are kept beside them as `.git-upstream`, outside the repository.
 
@@ -12,7 +14,7 @@ vendored libraries' own git histories are kept beside them as `.git-upstream`, o
 
 512 NFTs ("Boys") on Ethereum mainnet at 0.015 ETH. A Boy can sit in a "Seal", a smart wallet that
 acts only on post-quantum signatures: a Falcon-512 main key and an SLH-DSA-SHA2-128s backup key.
-Main-key actions wait 3 days in "the box"; the backup key can sound an alarm; both keys together
+Main-key actions wait in "the box" for the wait each holder picks (3 to 30 days); the backup key can sound an alarm; both keys together
 act at once; a lost main key is recovered by the backup key after 7 days. Nobody has any power
 over anyone's Seal: no owner, no council, no pause, no upgrade. The art is fully on chain and fixed
 at launch. The design in full: `../README.md`.
@@ -39,12 +41,15 @@ OpenZeppelin's ERC-721 IS in scope).
 2. **The Seal:** replay across chains, Seals, purposes, nonces and key epochs; the box (queue, run,
    tear up, alarm, lockdown); recovery; `executeWithBoth`; ERC-1271; the relayer fee and gas floor.
    New since run 2: the alarm sounds only once until lifted, and an action can't start another
-   action of the same Seal.
+   action of the same Seal. New since outside audit 1 (2026-12-07): each holder picks their Seal's
+   wait (3 to 30 days; both keys sign it at creation; `setOrderDelay` changes it), the gas floor is
+   checked before each call, and a new backup key ends the alarm.
 3. **The two verifiers and the libraries under them.** Exact lengths, one encoding per key and
    signature, clean false on bad input, and the cryptography itself. Both libraries are marked
    unaudited by their authors. This is where an outside expert adds the most.
 4. **VerifierRegistry (no council):** the canary keys, the commit-reveal freeze, the bounties, the
-   30-day listing wait, what a freeze does to Seals.
+   30-day listing wait, what a freeze does to Seals. A canary only catches a forgery made from
+   nothing (outside audit 1, OA-1); the owner kept it that way (KNOWN-STATE A2).
 5. **The launch script:** can any of its checks pass when it shouldn't; what a half-finished launch
    leaves behind; what the treasury's two signatures do and don't cover, and whether `cli.js`'s
    `check-launch` (it rebuilds the message from the chain, deployer, nonce and both keys) can be
@@ -78,8 +83,9 @@ python3 -I art/test_build_art.py
 cd wallet && node --test test/core.test.js test/e2e.test.js
 ```
 
-- On 2026-12-07 all pass: 212 contract tests, 32 art builder tests, 25 wallet unit tests and 17
-  wallet tests on a live local chain with the real verifiers; the rehearsal; and the Monte Carlo
+- On 2026-12-07, after the fixes for outside audit 1, all pass: 224 contract tests, 32 art builder
+  tests, 26 wallet unit tests and 18 wallet tests on a live local chain with the real verifiers;
+  the rehearsal; and the Monte Carlo
   (a million random actions, `montecarlo/RESULTS.md`).
 - `rehearse-local.sh` runs the whole launch on a throwaway local chain with the real verifiers:
   plan, the treasury signs offline with both keys, run, re-check, a trial sale.
@@ -94,13 +100,17 @@ cd wallet && node --test test/core.test.js test/e2e.test.js
 | `KNOWN-STATE.md` | The design decisions (a deviation from one IS a finding) and the accepted residuals, each with what would reopen it. Start here. |
 | `FINDINGS.md` | Our own adversarial review of the first draft (86 agents, 90 findings, each with a proof test), what v2 changed, a second review, and everything since. |
 | `FUSED-AUDIT-2026-12-06.md` and `-run2.md` | The latest internal pass. Run 1 broke the art cleaner (QB-1 to QB-4, fixed). Run 2 (24 specialists, 2026-12-07) found 17 new problems (QB-5 to QB-21), among them a high one in `buy` (a buyer's contract could send the seller's money to the treasury). All but one are fixed, each with a test that fails against the old code; the owner kept QB-16 as a known limit (see the list below). Status table: `FINDINGS.md`, "Fused audit run 2". |
+| `OUTSIDE-AUDIT-1-2026-12-07.md` | An outside AI audit of the 2026-12-07 freeze, focused on the post-quantum path: 1 medium, 2 low, no forgery flaw found in the verifiers. Our answers: `FINDINGS.md`, "Outside audit 1". |
 | `montecarlo/RESULTS.md` | Four simulations: a million random actions against the contracts, the reveal, the art picker, and a thief with one key against the holder. |
 
 Open and known, not for you to find again:
 - The art in `art/build` is a stand-in until the owner's layer files arrive; the launch script
   refuses it on mainnet.
-- Nothing watches a Seal or alerts a holder yet (KNOWN-STATE A14). The box's 3 days only help a
-  holder who looks, or has a watchtower.
+- Nothing watches a Seal or alerts a holder yet (KNOWN-STATE A14); the extension is to. The box's
+  wait (3 to 30 days, the holder's choice) only helps a holder who looks, or has a watchtower
+  (`montecarlo/RESULTS.md` 4b).
+- A verifier flaw that starts from a real key or signature can't be shown on a canary key, so it
+  freezes nothing (outside audit 1, OA-1; KNOWN-STATE A2). Kept: there are no witness keys.
 - The hover page has been tried in one desktop browser only, not on phones or on OpenSea.
 - The treasury's keys, the mint dates and a test-network rehearsal with the real keys are still to
   come.

@@ -96,7 +96,7 @@ contract Handler is Test {
     /// A main-key order into the box.
     function _queue(Seal seal, Seal.Call[] memory calls, uint256 life) internal returns (bool ok, bytes memory runCall) {
         (bytes memory pk,) = _pksOf(seal);
-        Seal.Terms memory terms = Seal.Terms(block.timestamp + seal.ORDER_DELAY() + life, 0, address(0), 0);
+        Seal.Terms memory terms = Seal.Terms(block.timestamp + seal.orderDelay() + life, 0, address(0), 0);
         uint256 n = seal.nonce();
         bytes memory sig = falcon.sign(pk, PQVerify.message(seal.executeDigest(calls, terms, n)));
         try seal.queue(calls, terms, pk, sig) returns (bytes32 id) {
@@ -224,7 +224,7 @@ contract Handler is Test {
             (bool queued, bytes memory runCall) = _queue(seal, calls, 1 hours);
             if (queued) {
                 _pending.pop(); // run here, through the abuser, not by runOrder
-                vm.warp(block.timestamp + seal.ORDER_DELAY());
+                vm.warp(block.timestamp + seal.orderDelay());
                 (, Seal.Terms memory terms, uint256 n) = abi.decode(_args(runCall), (Seal.Call[], Seal.Terms, uint256));
                 try abuser.run(seal, calls, terms, n, market, id) {} catch {}
                 _track(seal);
@@ -255,10 +255,10 @@ contract Handler is Test {
         (bool ok,) = address(p.seal).call(p.runCall);
         if (ok) {
             ghostOrdersRun++;
-            if (block.timestamp < p.queuedAt + p.seal.ORDER_DELAY() || lockedBefore || epochBefore != p.epoch) {
+            if (block.timestamp < p.queuedAt + p.seal.orderDelay() || lockedBefore || epochBefore != p.epoch) {
                 ghostBoxBreaks++;
             }
-        } else if (block.timestamp < p.queuedAt + p.seal.ORDER_DELAY()) {
+        } else if (block.timestamp < p.queuedAt + p.seal.orderDelay()) {
             ghostRunsRefusedEarly++;
         } else if (lockedBefore || epochBefore != p.epoch) {
             ghostRunsRefusedDead++;

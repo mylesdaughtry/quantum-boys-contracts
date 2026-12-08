@@ -3,8 +3,11 @@ pragma solidity 0.8.36;
 
 import {IERC721} from "@openzeppelin/contracts/token/ERC721/IERC721.sol";
 import {IERC1271} from "@openzeppelin/contracts/interfaces/IERC1271.sol";
+import {Vm} from "forge-std/Vm.sol";
 import {Base} from "./Base.t.sol";
+import {MockPQVerifier} from "./mocks/MockPQVerifier.sol";
 import {Seal} from "../src/seal/Seal.sol";
+import {SealFactory} from "../src/seal/SealFactory.sol";
 import {QuantumBoys} from "../src/QuantumBoys.sol";
 import {TokenGrabber} from "./ReviewV2.t.sol";
 
@@ -335,6 +338,8 @@ contract BoxTest is Base {
         vm.expectRevert(Seal.Locked.selector);
         seal.cancelRecoveryWithSignature(rid, alicePk, cancelSig);
         vm.warp(vm.getBlockTimestamp() + 7 days);
+        vm.expectEmit(address(seal));
+        emit Seal.LockdownEnded(); // a new main key ends the alarm
         seal.finishRecovery(thiefPk, _possession(seal, address(falcon), thiefPk), "", "");
         (, bytes32 h) = seal.main();
         assertEq(h, keccak256(thiefPk));
@@ -417,7 +422,7 @@ contract BoxTest is Base {
     function test_action_cantRunAnotherActionOfTheSameSealInsideIt() public {
         Seal seal = _aliceSeal();
         Queued memory inner = _queue(seal, alicePk, _call(address(0xBEEF), 0, ""));
-        vm.warp(vm.getBlockTimestamp() + seal.ORDER_DELAY());
+        vm.warp(vm.getBlockTimestamp() + seal.orderDelay());
         Seal.Call[] memory outer =
             _call(address(seal), 0, abi.encodeCall(Seal.run, (inner.calls, inner.terms, inner.nonce)));
         Seal.Terms memory terms = _terms(0);
@@ -510,5 +515,198 @@ contract BoxTest is Base {
             _run(seal, q);
             assertEq(boys.ownerOf(1), alice);
         }
+    }
+
+    /// Outside audit 1, OA-3: an alarm forged on a verifier since proved broken stays dead when Alice moves
+    /// her backup key to a sound verifier with a main-key order. (It used to come back.)
+    function test_forgedAlarm_staysDeadAfterTheBackupKeyMoves() public {
+        Seal seal = _aliceSeal();
+        _mint(address(seal), 1);
+        MockPQVerifier slh2 = new MockPQVerifier("slh-dsa 2");
+        bytes memory forged = _sign(address(slh), aliceBackupPk, seal.lockdownDigest());
+        vm.prank(thief);
+        seal.lockdown(aliceBackupPk, forged);
+        _freeze(address(slh));
+        _listAndWait(address(slh2), SLH);
+        assertFalse(seal.locked());
+
+        bytes memory newBackup = bytes("alice backup on the second verifier");
+        Seal.Call[] memory move = _call(
+            address(seal),
+            0,
+            abi.encodeCall(
+                Seal.setBackup, (_key(address(slh2), newBackup), newBackup, _possession(seal, address(slh2), newBackup))
+            )
+        );
+        Queued memory q = _queue(seal, alicePk, move);
+        vm.warp(vm.getBlockTimestamp() + seal.orderDelay());
+        vm.expectEmit(address(seal));
+        emit Seal.LockdownEnded();
+        _run(seal, q);
+        assertFalse(seal.lockedDown());
+        assertFalse(seal.locked(), "the forged alarm came back");
+
+        _exec(seal, alicePk, _move(seal, 1, alice));
+        assertEq(boys.ownerOf(1), alice, "her main key works");
+    }
+
+    /// Both keys replacing a stolen backup key also end the thief's alarm, in one action.
+    function test_stolenBackup_replacingItEndsItsAlarm() public {
+        Seal seal = _aliceSeal();
+        _alarm(seal);
+        bytes memory freshBackup = bytes("alice fresh backup");
+        _execBoth(
+            seal,
+            alicePk,
+            aliceBackupPk,
+            _call(
+                address(seal),
+                0,
+                abi.encodeCall(
+                    Seal.setBackup,
+                    (_key(address(slh), freshBackup), freshBackup, _possession(seal, address(slh), freshBackup))
+                )
+            )
+        );
+        assertFalse(seal.locked(), "the stolen key's alarm still holds");
+        // and the new backup key can sound a new one
+        seal.lockdown(freshBackup, _sign(address(slh), freshBackup, seal.lockdownDigest()));
+        assertTrue(seal.locked());
+    }
+
+    /// A key change with no alarm sounded says nothing about one (watchers follow LockdownEnded).
+    function test_keyChangeWithoutAnAlarm_endsNone() public {
+        Seal seal = _aliceSeal();
+        bytes memory freshBackup = bytes("alice fresh backup");
+        vm.recordLogs();
+        _execBoth(
+            seal,
+            alicePk,
+            aliceBackupPk,
+            _call(
+                address(seal),
+                0,
+                abi.encodeCall(
+                    Seal.setBackup,
+                    (_key(address(slh), freshBackup), freshBackup, _possession(seal, address(slh), freshBackup))
+                )
+            )
+        );
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        assertGt(logs.length, 0);
+        for (uint256 i; i < logs.length; ++i) {
+            assertTrue(logs[i].topics[0] != Seal.LockdownEnded.selector, "LockdownEnded with no alarm");
+        }
+    }
+
+    // ------------------------------------------------------------ the holder's wait (2026-12-07)
+
+    function _pay(address to) internal pure returns (Seal.Call[] memory c) {
+        c = new Seal.Call[](1);
+        c[0] = Seal.Call(to, 0.1 ether, "");
+    }
+
+    /// The owner chose "holder picks": each Seal's orders wait what its holder chose, 3 to 30 days.
+    function test_wait_theHolderChoosesIt() public {
+        uint64[3] memory waits = [uint64(3 days), 7 days, 30 days];
+        for (uint256 i; i < 3; ++i) {
+            vm.expectEmit();
+            emit Seal.OrderDelayChanged(waits[i]);
+            Seal seal = _sealFor(abi.encode("main", i), abi.encode("backup", i), waits[i]);
+            assertEq(seal.orderDelay(), waits[i]);
+            vm.deal(address(seal), 1 ether);
+            Seal.Call[] memory calls = _pay(bob);
+            Seal.Terms memory terms = Seal.Terms(vm.getBlockTimestamp() + waits[i] + 1 hours, 0, address(0), 0);
+            uint256 n = seal.nonce();
+            bytes32 id = seal.queue(calls, terms, abi.encode("main", i), _signExec(seal, abi.encode("main", i), calls, terms));
+            assertEq(seal.orders(id).readyAt, vm.getBlockTimestamp() + waits[i]);
+            uint256 t0 = vm.getBlockTimestamp();
+            vm.warp(t0 + waits[i] - 1);
+            vm.expectRevert(Seal.OrderNotReady.selector);
+            seal.run(calls, terms, n);
+            vm.warp(t0 + waits[i]);
+            seal.run(calls, terms, n);
+            vm.warp(t0);
+        }
+    }
+
+    function test_wait_outsideThreeToThirtyDaysIsRefused() public {
+        Seal.Key memory main = _key(address(falcon), alicePk);
+        Seal.Key memory backup = _key(address(slh), aliceBackupPk);
+        uint64[4] memory bad = [uint64(0), 3 days - 1, 30 days + 1, type(uint64).max];
+        for (uint256 i; i < 4; ++i) {
+            vm.expectRevert(SealFactory.BadDelay.selector);
+            factory.createDigest(main, backup, bad[i]);
+            vm.expectRevert(SealFactory.BadDelay.selector);
+            factory.createSeal(main, alicePk, "", backup, aliceBackupPk, "", bad[i]);
+        }
+        factory.createDigest(main, backup, 3 days);
+        factory.createDigest(main, backup, 30 days);
+    }
+
+    /// Both keys sign the wait: signatures for 30 days can't make a Seal that waits 3.
+    function test_wait_bothKeysSignIt() public {
+        Seal.Key memory main = _key(address(falcon), alicePk);
+        Seal.Key memory backup = _key(address(slh), aliceBackupPk);
+        bytes32 d = factory.createDigest(main, backup, 30 days);
+        bytes memory ms = _sign(address(falcon), alicePk, d);
+        bytes memory bs = _sign(address(slh), aliceBackupPk, d);
+        vm.expectRevert(SealFactory.BadSignature.selector);
+        factory.createSeal(main, alicePk, ms, backup, aliceBackupPk, bs, 3 days);
+        // the address doesn't depend on the wait, so Boys sent there early are safe whatever is chosen
+        assertEq(factory.createSeal(main, alicePk, ms, backup, aliceBackupPk, bs, 30 days), factory.sealAddress(main, backup));
+    }
+
+    /// Both keys change the wait at once; nobody else can.
+    function test_wait_bothKeysChangeItAtOnce() public {
+        Seal seal = _aliceSeal();
+        vm.expectRevert(Seal.NotSelf.selector);
+        seal.setOrderDelay(30 days);
+
+        _execBoth(seal, alicePk, aliceBackupPk, _call(address(seal), 0, abi.encodeCall(Seal.setOrderDelay, (30 days))));
+        assertEq(seal.orderDelay(), 30 days);
+        bytes32 id = _queue(seal, alicePk, _call(address(seal), 0, abi.encodeCall(Seal.setOrderDelay, (3 days)))).id;
+        assertEq(seal.orders(id).readyAt, vm.getBlockTimestamp() + 30 days, "the next order waits the new time");
+
+        Seal.Call[] memory tooShort = _call(address(seal), 0, abi.encodeCall(Seal.setOrderDelay, (3 days - 1)));
+        Seal.Terms memory terms = _terms(0);
+        bytes32 d = seal.executeWithBothDigest(tooShort, terms, seal.nonce());
+        bytes memory sig = _sign(address(falcon), alicePk, d);
+        bytes memory bsig = _sign(address(slh), aliceBackupPk, d);
+        vm.expectRevert(abi.encodeWithSelector(Seal.CallFailed.selector, 0, abi.encodeWithSelector(Seal.BadDelay.selector)));
+        seal.executeWithBoth(tooShort, terms, alicePk, sig, aliceBackupPk, bsig);
+
+        Seal.Call[] memory tooLong = _call(address(seal), 0, abi.encodeCall(Seal.setOrderDelay, (30 days + 1)));
+        d = seal.executeWithBothDigest(tooLong, terms, seal.nonce());
+        sig = _sign(address(falcon), alicePk, d);
+        bsig = _sign(address(slh), aliceBackupPk, d);
+        vm.expectRevert(abi.encodeWithSelector(Seal.CallFailed.selector, 0, abi.encodeWithSelector(Seal.BadDelay.selector)));
+        seal.executeWithBoth(tooLong, terms, alicePk, sig, aliceBackupPk, bsig);
+        assertEq(seal.orderDelay(), 30 days);
+    }
+
+    /// A thief with the main key can't shorten the wait quietly: the change itself waits the
+    /// current wait, in public, and the alarm kills it. Orders already waiting keep their time.
+    function test_wait_shorteningWithTheMainKeyWaitsTheCurrentWait() public {
+        Seal seal = _sealFor(alicePk, aliceBackupPk, 30 days);
+        vm.deal(address(seal), 1 ether);
+        Seal.Call[] memory shorten = _call(address(seal), 0, abi.encodeCall(Seal.setOrderDelay, (3 days)));
+        Seal.Terms memory terms = Seal.Terms(vm.getBlockTimestamp() + 31 days, 0, address(0), 0);
+        uint256 n0 = seal.nonce();
+        seal.queue(shorten, terms, alicePk, _signExec(seal, alicePk, shorten, terms));
+        Seal.Call[] memory pay = _pay(thief);
+        uint256 n1 = seal.nonce();
+        bytes32 payId = seal.queue(pay, terms, alicePk, _signExec(seal, alicePk, pay, terms));
+        uint256 t0 = vm.getBlockTimestamp();
+
+        vm.warp(t0 + 3 days);
+        vm.expectRevert(Seal.OrderNotReady.selector);
+        seal.run(shorten, terms, n0);
+        vm.warp(t0 + 30 days);
+        seal.run(shorten, terms, n0);
+        assertEq(seal.orderDelay(), 3 days);
+        assertEq(seal.orders(payId).readyAt, t0 + 30 days, "a change doesn't move orders already waiting");
+        seal.run(pay, terms, n1);
+        assertEq(thief.balance, 0.1 ether);
     }
 }
