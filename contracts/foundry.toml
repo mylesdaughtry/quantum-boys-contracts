@@ -26,6 +26,10 @@ fs_permissions = [
   { access = "read-write", path = "./deploy" },
 ]
 ffi = false
+# Off: with Foundry 1.8's default (on), `new X(...)` in a test becomes a deployCode cheatcode, and
+# `vm.expectRevert(); new X(...)` ends the test at the expected revert, so the lines after it never
+# run and the test still passes. Found 2026-12-07 when a check removed on purpose went uncaught.
+dynamic_test_linking = false
 # The NIST-vector test decodes 100 official Falcon vectors inside the test EVM, which takes
 # billions of gas. This only lifts the test environment's limit; contract gas is measured per call.
 gas_limit = 72057594037927935

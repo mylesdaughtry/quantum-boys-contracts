@@ -8,6 +8,7 @@ import {Seal} from "../../src/seal/Seal.sol";
 import {SealFactory} from "../../src/seal/SealFactory.sol";
 import {PQVerify} from "../../src/seal/PQVerify.sol";
 import {QuantumBoys} from "../../src/QuantumBoys.sol";
+import {RoyaltySplitter} from "../../src/RoyaltySplitter.sol";
 import {MockPQVerifier} from "../mocks/MockPQVerifier.sol";
 import {ReenteringBuyer} from "../mocks/ReenteringBuyer.sol";
 import {OfferMarket, SameTxAbuser} from "../QuantumBoys.t.sol";
@@ -46,6 +47,10 @@ contract Handler is Test {
     uint256 public ghostRunsRefusedOther; // expired, or already gone
     uint256 public ghostAttacks; // attempts to move a sealed Boy without its Seal's action
     uint256 public ghostStartTreasury;
+    uint256 public ghostFees; // the 10% of every price paid in the built-in market
+    uint256 public ghostFeesPaidOut; // what split() has paid out, to both
+    uint256 public ghostFeesToTreasury; // the treasury's part of that
+    uint256 public ghostSplits;
     mapping(address seal => uint256) public lastNonce;
     mapping(address seal => uint256) public lastRuns;
 
@@ -190,12 +195,26 @@ contract Handler is Test {
             ReenteringBuyer rb = new ReenteringBuyer(boys);
             vm.deal(address(this), address(this).balance + p);
             rb.buy{value: p}(id, false);
+            ghostFees += p / 10;
             return;
         }
         address buyer = wallets[buyerSeed % wallets.length];
         vm.deal(buyer, p);
         vm.prank(buyer);
         boys.buy{value: p}(id, buyer);
+        ghostFees += p / 10;
+    }
+
+    /// Anyone pays out the fees.
+    function split() external {
+        RoyaltySplitter s = boys.royaltySplitter();
+        uint256 held = address(s).balance;
+        uint256 t0 = address(boys.treasury()).balance;
+        try s.split() {
+            ghostFeesPaidOut += held;
+            ghostFeesToTreasury += address(boys.treasury()).balance - t0;
+            ++ghostSplits;
+        } catch {}
     }
 
     /// Every way an outsider might move a sealed Boy without the Seal's own action.
@@ -340,11 +359,20 @@ abstract contract InvariantsBase is Base {
         return new Handler(boys, falcon, slh, sealList, sealPks, sealBackupPks);
     }
 
-    /// All of the sale money is in the treasury or waiting in the contract for it.
+    /// All of the sale money is in the treasury or waiting in the contract for it (the treasury's
+    /// half of the fees aside).
     function _saleMoneyIsExact() internal view {
-        uint256 treasuryGot = address(treasury).balance - handler.ghostStartTreasury();
+        uint256 treasuryGot = address(treasury).balance - handler.ghostStartTreasury() - handler.ghostFeesToTreasury();
         uint256 waiting = address(boys).balance - boys.proceedsOwed();
         assertEq(treasuryGot + waiting, boys.PRICE() * boys.totalMinted());
+    }
+
+    /// Every fee is at the splitter or paid out, half to the artist and the rest to the treasury.
+    function _feesAreExact() internal view {
+        assertEq(address(boys.royaltySplitter()).balance + handler.ghostFeesPaidOut(), handler.ghostFees());
+        assertEq(artist.balance + handler.ghostFeesToTreasury(), handler.ghostFeesPaidOut());
+        assertLe(artist.balance, handler.ghostFeesToTreasury());
+        assertLe(handler.ghostFeesToTreasury() - artist.balance, handler.ghostSplits()); // an odd wei, per payout
     }
 
     /// A Boy in a Seal never leaves except by that Seal's own signed action.
@@ -381,6 +409,10 @@ contract InvariantsTest is InvariantsBase {
 
     function invariant_saleMoneyIsExact() public view {
         _saleMoneyIsExact();
+    }
+
+    function invariant_feesAreExact() public view {
+        _feesAreExact();
     }
 
     function invariant_sealedBoysOnlyMoveByTheirSeal() public view {

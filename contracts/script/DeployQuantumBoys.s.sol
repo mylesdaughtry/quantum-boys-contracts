@@ -14,6 +14,7 @@ import {SealFactory} from "../src/seal/SealFactory.sol";
 import {Seal} from "../src/seal/Seal.sol";
 import {PQVerify} from "../src/seal/PQVerify.sol";
 import {QuantumBoys} from "../src/QuantumBoys.sol";
+import {RoyaltySplitter} from "../src/RoyaltySplitter.sol";
 import {QuantumBoysRenderer} from "../src/QuantumBoysRenderer.sol";
 import {ArtData} from "./ArtData.sol";
 
@@ -47,8 +48,12 @@ contract DryRunFalcon is IPQVerifier {
 ///
 ///  Order: Falcon verifier, SLH-DSA verifier, registry (those two as its launch verifiers), Seal
 ///  factory, treasury Seal, the art (one data contract per 24,575 bytes of art/build/art.bin),
-///  renderer, QuantumBoys. Nobody gets any power over any of it: the deployer is just whoever pays
-///  the gas.
+///  renderer, QuantumBoys (which makes the fee splitter). Nobody gets any power over any of it: the
+///  deployer is just whoever pays the gas.
+///
+///  The artist's half of the fee goes to the artist's Seal: the address that follows from the
+///  artist's two public keys. That Seal need not exist at launch (the artist makes it later with
+///  the wallet, from the same keys), and the artist signs nothing here.
 ///
 ///  The treasury Seal is created with a signature from each treasury key (proof of possession).
 ///  Those signatures cover the factory's address, which follows from the deployer's nonce, so:
@@ -73,6 +78,8 @@ contract DryRunFalcon is IPQVerifier {
 ///    TREASURY_SLH_PK      file: the treasury's SLH-DSA-SHA2-128s public key (32 raw bytes)
 ///    TREASURY_FALCON_SIG  run() only. File: Falcon signature of sign-this.bin (standard detached)
 ///    TREASURY_SLH_SIG     run() only. File: SLH-DSA signature of sign-this.bin (7,856 bytes)
+///    ARTIST_FALCON_PK     file: the artist's Falcon-512 public key (897-byte standard form)
+///    ARTIST_SLH_PK        file: the artist's SLH-DSA-SHA2-128s public key (32 raw bytes)
 ///    QB_BOYS              verifyDeployment() only: the QuantumBoys address
 ///    optional: ART_FILE (default ../art/build/art.bin, made by art/build_art.py),
 ///              DEPLOYER (default: --sender), GAS_ESTIMATE_MULTIPLIER (default 130, as forge's),
@@ -90,6 +97,7 @@ contract DeployQuantumBoys is Script {
     /// sign it with the rest of the launch message; the treasury can change it later with both keys.
     uint64 public constant TREASURY_ORDER_DELAY = 7 days;
     bytes internal constant DRY_RUN_FALCON_KEY = "dry-run treasury falcon key";
+    bytes internal constant DRY_RUN_ARTIST_FALCON_KEY = "dry-run artist falcon key";
     string internal constant ART_FILE = "../art/build/art.bin";
     /// keccak256 of the stand-in art file (art/build/art.bin as the repository ships it) with its
     /// stand-in flag cleared. test/Deploy.t.sol fails if the stand-in (a copy is in test/data)
@@ -111,6 +119,8 @@ contract DeployQuantumBoys is Script {
         bytes slhPk; // treasury backup key, 32 bytes
         bytes falconSig; // compact form (1,064 bytes)
         bytes slhSig; // 7,856 bytes
+        bytes artistFalconPk; // the artist's main key, compact form (1,024 bytes)
+        bytes artistSlhPk; // the artist's backup key, 32 bytes
         bytes art; // art/build/art.bin
     }
 
@@ -121,6 +131,7 @@ contract DeployQuantumBoys is Script {
         address factory;
         address implementation;
         address treasury;
+        address artist; // the artist's Seal (it may not exist yet)
         Seal.Key main;
         Seal.Key backup;
         bytes32 digest;
@@ -135,6 +146,7 @@ contract DeployQuantumBoys is Script {
         Seal treasury;
         QuantumBoysRenderer renderer;
         QuantumBoys boys;
+        RoyaltySplitter splitter;
     }
 
     uint256 internal totalGas;
@@ -175,6 +187,7 @@ contract DeployQuantumBoys is Script {
         vm.serializeAddress(k, "registry", p.registry);
         vm.serializeAddress(k, "sealFactory", p.factory);
         vm.serializeAddress(k, "treasurySeal", p.treasury);
+        vm.serializeAddress(k, "artistSeal", p.artist);
         vm.serializeBytes32(k, "digest", p.digest);
         vm.writeJson(vm.serializeBytes(k, "signThis", p.message), string.concat(dir, "/plan.json"));
 
@@ -187,6 +200,8 @@ contract DeployQuantumBoys is Script {
         console2.log("Seal factory      ", p.factory);
         console2.log("treasury Seal     ", p.treasury);
         console2.log("  its wait (days) ", uint256(TREASURY_ORDER_DELAY) / 1 days);
+        console2.log("artist's Seal     ", p.artist);
+        console2.log("  (half of the 10% fee goes here; the artist makes it later from the same keys)");
         uint256 artTxs = ArtData.count(inp.art.length, ArtData.CHUNK);
         console2.log(
             string.concat(
@@ -231,6 +246,10 @@ contract DeployQuantumBoys is Script {
         inp.falconPk =
             inp.dryRun ? DRY_RUN_FALCON_KEY : falconKeyToCompact(vm.readFileBinary(vm.envString("TREASURY_FALCON_PK")));
         inp.slhPk = vm.readFileBinary(vm.envString("TREASURY_SLH_PK"));
+        inp.artistFalconPk = inp.dryRun
+            ? DRY_RUN_ARTIST_FALCON_KEY
+            : falconKeyToCompact(vm.readFileBinary(vm.envString("ARTIST_FALCON_PK")));
+        inp.artistSlhPk = vm.readFileBinary(vm.envString("ARTIST_SLH_PK"));
         if (forRun) {
             if (!inp.dryRun) inp.falconSig = falconSigToCompact(vm.readFileBinary(vm.envString("TREASURY_FALCON_SIG")));
             inp.slhSig = vm.readFileBinary(vm.envString("TREASURY_SLH_SIG"));
@@ -276,6 +295,13 @@ contract DeployQuantumBoys is Script {
         p.main = Seal.Key(p.falcon, keccak256(inp.falconPk));
         p.backup = Seal.Key(p.slh, keccak256(inp.slhPk));
         p.treasury = Clones.predictDeterministicAddress(p.implementation, keccak256(abi.encode(p.main, p.backup)), p.factory);
+        p.artist = Clones.predictDeterministicAddress(
+            p.implementation,
+            keccak256(
+                abi.encode(Seal.Key(p.falcon, keccak256(inp.artistFalconPk)), Seal.Key(p.slh, keccak256(inp.artistSlhPk)))
+            ),
+            p.factory
+        );
         p.digest =
             keccak256(abi.encode(CREATE_TAG, block.chainid, p.factory, p.treasury, p.main, p.backup, TREASURY_ORDER_DELAY));
         p.message = PQVerify.message(p.digest);
@@ -364,12 +390,14 @@ contract DeployQuantumBoys is Script {
             _create(
                 inp,
                 abi.encodePacked(
-                    type(QuantumBoys).creationCode, abi.encode(d.factory, d.renderer, p.treasury, inp.mintStart, inp.mintEnd)
+                    type(QuantumBoys).creationCode,
+                    abi.encode(d.factory, d.renderer, p.treasury, p.artist, inp.mintStart, inp.mintEnd)
                 ),
                 "QuantumBoys"
             )
         );
         vm.stopBroadcast();
+        d.splitter = d.boys.royaltySplitter(); // QuantumBoys made it
         console2.log("gas for the whole launch, about", totalGas);
 
         check(d, inp, true);
@@ -458,6 +486,12 @@ contract DeployQuantumBoys is Script {
     function _checkKeys(Inputs memory inp, bool withSigs) internal pure {
         if (!inp.dryRun) require(inp.falconPk.length == 1024, "treasury Falcon key: wrong length");
         require(inp.slhPk.length == 32, "treasury SLH-DSA key: want the raw 32 bytes (PK.seed then PK.root)");
+        if (!inp.dryRun) require(inp.artistFalconPk.length == 1024, "artist Falcon key: wrong length");
+        require(inp.artistSlhPk.length == 32, "artist SLH-DSA key: want the raw 32 bytes (PK.seed then PK.root)");
+        require(
+            keccak256(inp.artistFalconPk) != keccak256(inp.falconPk) && keccak256(inp.artistSlhPk) != keccak256(inp.slhPk),
+            "the artist's Seal needs its own keys, not the treasury's"
+        );
         if (!withSigs) return;
         if (!inp.dryRun) require(inp.falconSig.length == 1064, "treasury Falcon signature: wrong length");
         require(inp.slhSig.length == 7856, "treasury SLH-DSA signature: want the raw 7,856 bytes");
@@ -479,6 +513,7 @@ contract DeployQuantumBoys is Script {
         _sameCode(impl, "Seal");
         _sameCode(address(d.renderer), "QuantumBoysRenderer");
         _sameCode(address(d.boys), "QuantumBoys");
+        _sameCode(address(d.splitter), "RoyaltySplitter");
         require(
             keccak256(address(d.treasury).code)
                 == keccak256(abi.encodePacked(hex"363d3d373d3d3d363d73", impl, hex"5af43d82803e903d91602b57fd5bf3")),
@@ -543,6 +578,15 @@ contract DeployQuantumBoys is Script {
             "QuantumBoys wiring"
         );
         require(d.boys.mintStart() == inp.mintStart && d.boys.mintEnd() == inp.mintEnd, "QuantumBoys mint dates");
+
+        // 8. The fee: half to the treasury, half to the artist's Seal (the one on the artist's keys).
+        address artistSeal = d.factory.sealAddress(
+            Seal.Key(d.falcon, keccak256(inp.artistFalconPk)), Seal.Key(d.slh, keccak256(inp.artistSlhPk))
+        );
+        require(
+            d.splitter.treasury() == address(d.treasury) && d.splitter.artist() == artistSeal,
+            "fee splitter: not the treasury and the artist's Seal"
+        );
         if (fresh) {
             // Fresh means no Boy minted yet. Its balance can't tell: anyone can send ETH to its
             // address, even before it exists, and that alone must not stop the launch.
@@ -677,6 +721,7 @@ contract DeployQuantumBoys is Script {
         (d.falcon,) = d.treasury.main();
         (d.slh,) = d.treasury.backup();
         d.renderer = QuantumBoysRenderer(address(boys.renderer()));
+        d.splitter = boys.royaltySplitter();
     }
 
     // ============================================================================ sending
@@ -750,9 +795,12 @@ contract DeployQuantumBoys is Script {
         console2.log("  art file keccak256", vm.toString(d.renderer.artHash()));
         console2.log("  art data contracts", d.renderer.chunkCount());
         console2.log("QuantumBoys       ", address(d.boys));
+        console2.log("fee splitter      ", address(d.splitter));
+        console2.log("  artist's Seal   ", d.splitter.artist());
         console2.log("== not checkable on chain, check by hand ==");
         console2.log("- That this repository is the audited one (the code checks compare against this build).");
         console2.log("- Who holds the treasury keys, and that the backup key is stored apart from the main key.");
+        console2.log("- That the artist holds the artist's two keys (their Seal's address follows from them).");
         console2.log("- That the treasury's Falcon signer is a standard Falcon-512 (round 3) one.");
     }
 }

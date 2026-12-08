@@ -6,9 +6,12 @@ import {IERC4906} from "@openzeppelin/contracts/interfaces/IERC4906.sol";
 import {IERC165} from "@openzeppelin/contracts/utils/introspection/IERC165.sol";
 import {IERC721} from "@openzeppelin/contracts/token/ERC721/IERC721.sol";
 import {ERC721Utils} from "@openzeppelin/contracts/token/ERC721/utils/ERC721Utils.sol";
+import {IERC2981} from "@openzeppelin/contracts/interfaces/IERC2981.sol";
+import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {SealFactory} from "./seal/SealFactory.sol";
 import {Seal} from "./seal/Seal.sol";
 import {IQuantumBoysRenderer} from "./interfaces/IQuantumBoysRenderer.sol";
+import {RoyaltySplitter} from "./RoyaltySplitter.sol";
 
 /// @title  Quantum Boys
 /// @notice 512 Boys at 0.015 ETH. A Boy is sealed while it sits in a Seal (a wallet that only acts
@@ -29,12 +32,14 @@ import {IQuantumBoysRenderer} from "./interfaces/IQuantumBoysRenderer.sol";
 ///
 ///         Money: all of the sale money goes to the treasury, which must be a Seal. Anyone can
 ///         send it there (withdraw); it can go nowhere else. A listed Boy's price goes to its
-///         seller: the seller is paid (or the price set aside for them) before any code of the
-///         buyer's runs, and the four functions that move money can't be entered again while one
-///         of them is running.
+///         seller, less the collection's fee (FEE_PERCENT, 10%), which goes to the fee splitter:
+///         half to the treasury, half to the artist. The seller is paid (or their part set aside
+///         for them) before any code of the buyer's runs, and the four functions that move money
+///         can't be entered again while one of them is running. Other marketplaces are asked for
+///         the same 10% through EIP-2981 (royaltyInfo); paying it is up to them.
 ///
-///         There is no owner. The sale settings, renderer and treasury are fixed at deploy.
-contract QuantumBoys is ERC721, IERC4906 {
+///         There is no owner. The sale settings, renderer, treasury and artist are fixed at deploy.
+contract QuantumBoys is ERC721, IERC4906, IERC2981 {
     uint256 public constant MAX_SUPPLY = 512;
     uint256 public constant PRICE = 0.015 ether;
     uint256 public constant MAX_PER_WALLET = 10;
@@ -44,6 +49,9 @@ contract QuantumBoys is ERC721, IERC4906 {
     /// (audit run 2, QB-16: the owner's choice, documented in the README).
     uint256 public constant REVEAL_DELAY = 70;
     uint256 internal constant SELLER_GAS = 50_000;
+    /// The collection's fee on a sale in the built-in market, and the royalty other marketplaces
+    /// are asked for: half to the treasury, half to the artist (see RoyaltySplitter).
+    uint256 public constant FEE_PERCENT = 10;
 
     bytes32 internal constant TOKEN_APPROVAL_TAG = keccak256("QuantumBoys/v2:seal-token-approval");
     bytes32 internal constant OPERATOR_TAG = keccak256("QuantumBoys/v2:seal-operator");
@@ -60,6 +68,9 @@ contract QuantumBoys is ERC721, IERC4906 {
     SealFactory public immutable sealFactory;
     IQuantumBoysRenderer public immutable renderer;
     address payable public immutable treasury;
+    /// Takes the fee and pays it out, half to the treasury and half to the artist. Made here, so
+    /// both are fixed for good.
+    RoyaltySplitter public immutable royaltySplitter;
     uint256 public immutable mintStart;
     uint256 public immutable mintEnd;
 
@@ -83,6 +94,7 @@ contract QuantumBoys is ERC721, IERC4906 {
 
     error BadSetup();
     error TreasuryNotASeal();
+    error ArtistNotASeal();
     error NotStarted();
     error SaleOver();
     error BadQuantity();
@@ -113,19 +125,26 @@ contract QuantumBoys is ERC721, IERC4906 {
         _tstore(MONEY_LOCK, 0);
     }
 
+    /// `artist_`: the artist's Seal. It may not exist yet: a Seal's address follows from its two
+    /// keys, so the artist can make it later with the keys behind this address, and whatever
+    /// arrives before then waits there. An address that already holds code must be a factory Seal.
     constructor(
         SealFactory sealFactory_,
         IQuantumBoysRenderer renderer_,
         address payable treasury_,
+        address payable artist_,
         uint256 mintStart_,
         uint256 mintEnd_
     ) ERC721("Quantum Boys", "QBOY") {
         if (address(sealFactory_).code.length == 0 || address(renderer_).code.length == 0) revert BadSetup();
         if (mintEnd_ <= mintStart_) revert BadSetup();
         if (!sealFactory_.isSeal(treasury_)) revert TreasuryNotASeal();
+        if (artist_ == address(0)) revert BadSetup();
+        if (artist_.code.length != 0 && !sealFactory_.isSeal(artist_)) revert ArtistNotASeal();
         sealFactory = sealFactory_;
         renderer = renderer_;
         treasury = treasury_;
+        royaltySplitter = new RoyaltySplitter(treasury_, artist_);
         mintStart = mintStart_;
         mintEnd = mintEnd_;
     }
@@ -222,8 +241,9 @@ contract QuantumBoys is ERC721, IERC4906 {
     }
 
     /// @notice Buy a listed Boy at exactly its price and send it to `to` (a Seal keeps it sealed).
-    ///         The seller is paid at once; if that fails, the money waits in proceedsOf.
-    ///         The Boy moves and the seller is paid (or the price is set aside for them) before
+    ///         The fee (feeOf: 10% of the price) goes to the fee splitter and the rest to the
+    ///         seller at once; if paying the seller fails, their part waits in proceedsOf.
+    ///         The Boy moves and the seller is paid (or their part is set aside for them) before
     ///         `to` is asked whether it takes ERC-721 tokens, which is the first time any code of the
     ///         buyer's can run. So the price is never in the contract unaccounted while the buyer's
     ///         code runs, and withdraw() can't sweep it to the treasury (audit run 2, QB-5).
@@ -239,15 +259,32 @@ contract QuantumBoys is ERC721, IERC4906 {
             if (seal.epoch() != l.sealEpoch) revert ListingExpired();
             if (!seal.isProtected()) revert ListingPaused();
         }
+        uint256 fee = feeOf(msg.value);
+        uint256 toSeller = msg.value - fee;
         delete listings[id];
         _transfer(l.seller, to, id);
-        (bool ok,) = payable(l.seller).call{value: msg.value, gas: SELLER_GAS}("");
+        if (fee != 0) {
+            (bool sent,) = address(royaltySplitter).call{value: fee}(""); // it takes any ETH
+            if (!sent) revert PayFailed();
+        }
+        (bool ok,) = payable(l.seller).call{value: toSeller, gas: SELLER_GAS}("");
         if (!ok) {
-            proceedsOf[l.seller] += msg.value;
-            proceedsOwed += msg.value;
+            proceedsOf[l.seller] += toSeller;
+            proceedsOwed += toSeller;
         }
         emit Sold(id, l.seller, to, msg.value);
         ERC721Utils.checkOnERC721Received(msg.sender, l.seller, to, id, "");
+    }
+
+    /// @notice The collection's fee on a sale at `price`: FEE_PERCENT of it, rounded down.
+    function feeOf(uint256 price) public pure returns (uint256) {
+        return Math.mulDiv(price, FEE_PERCENT, 100);
+    }
+
+    /// @notice EIP-2981: what other marketplaces are asked to pay, and to whom (the fee splitter),
+    ///         for any Boy. Paying it is up to them.
+    function royaltyInfo(uint256, uint256 salePrice) external view returns (address, uint256) {
+        return (address(royaltySplitter), feeOf(salePrice));
     }
 
     function claimProceeds() external moneyLock {
@@ -355,7 +392,8 @@ contract QuantumBoys is ERC721, IERC4906 {
     }
 
     function supportsInterface(bytes4 interfaceId) public view override(ERC721, IERC165) returns (bool) {
-        return interfaceId == bytes4(0x49064906) || super.supportsInterface(interfaceId);
+        return interfaceId == bytes4(0x49064906) || interfaceId == type(IERC2981).interfaceId
+            || super.supportsInterface(interfaceId);
     }
 
     // ------------------------------------------------------------------ transient storage

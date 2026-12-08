@@ -113,14 +113,30 @@ contract QuantumBoysTest is Base {
         address payable t = payable(address(treasury));
         address noCode = makeAddr("no code");
         vm.expectRevert(QuantumBoys.BadSetup.selector);
-        new QuantumBoys(SealFactory(noCode), renderer, t, mintStart, mintEnd);
+        new QuantumBoys(SealFactory(noCode), renderer, t, artist, mintStart, mintEnd);
         vm.expectRevert(QuantumBoys.BadSetup.selector);
-        new QuantumBoys(factory, IQuantumBoysRenderer(noCode), t, mintStart, mintEnd);
+        new QuantumBoys(factory, IQuantumBoysRenderer(noCode), t, artist, mintStart, mintEnd);
         vm.expectRevert(QuantumBoys.BadSetup.selector);
-        new QuantumBoys(factory, renderer, t, mintStart, mintStart);
+        new QuantumBoys(factory, renderer, t, artist, mintStart, mintStart);
         // the treasury must be a Seal
         vm.expectRevert(QuantumBoys.TreasuryNotASeal.selector);
-        new QuantumBoys(factory, renderer, payable(alice), mintStart, mintEnd);
+        new QuantumBoys(factory, renderer, payable(alice), artist, mintStart, mintEnd);
+    }
+
+    function test_constructor_theArtistIsASealOrItsAddress() public {
+        address payable t = payable(address(treasury));
+        vm.expectRevert(QuantumBoys.BadSetup.selector);
+        new QuantumBoys(factory, renderer, t, payable(address(0)), mintStart, mintEnd);
+        // code that isn't a factory Seal (here: the renderer) is refused
+        vm.expectRevert(QuantumBoys.ArtistNotASeal.selector);
+        new QuantumBoys(factory, renderer, t, payable(address(renderer)), mintStart, mintEnd);
+        // a Seal that exists is fine, and so is the address of one not made yet (setUp's)
+        address payable made = payable(address(_aliceSeal()));
+        QuantumBoys b = new QuantumBoys(factory, renderer, t, made, mintStart, mintEnd);
+        assertEq(b.royaltySplitter().artist(), made);
+        assertEq(artist.code.length, 0);
+        assertEq(boys.royaltySplitter().artist(), artist);
+        assertEq(boys.royaltySplitter().treasury(), address(treasury));
     }
 
     // ------------------------------------------------------------ mint
@@ -380,8 +396,9 @@ contract QuantumBoysTest is Base {
         uint256 treasuryBefore = address(treasury).balance;
         buyer.buy{value: 1 ether}(1, false);
         assertEq(boys.ownerOf(1), address(buyer));
-        assertEq(alice.balance - aliceBefore, 1 ether, "the seller is paid in full");
-        assertEq(address(treasury).balance, treasuryBefore, "the treasury gets nothing from a listing");
+        assertEq(alice.balance - aliceBefore, 0.9 ether, "the seller is paid the price less the 10% fee");
+        assertEq(address(boys.royaltySplitter()).balance, 0.1 ether, "the fee is at the splitter");
+        assertEq(address(treasury).balance, treasuryBefore, "the treasury gets nothing straight from a listing");
         assertEq(buyer.withdrawError(), QuantumBoys.Reentrant.selector);
         assertEq(buyer.claimError(), QuantumBoys.Reentrant.selector);
         assertEq(address(boys).balance, boys.proceedsOwed());
@@ -392,8 +409,8 @@ contract QuantumBoysTest is Base {
         boys.withdraw();
         refuser.list(boys, 3, 1 ether);
         new ReenteringBuyer(boys).buy{value: 1 ether}(3, false);
-        assertEq(boys.proceedsOf(address(refuser)), 1 ether);
-        assertEq(address(boys).balance, 1 ether);
+        assertEq(boys.proceedsOf(address(refuser)), 0.9 ether);
+        assertEq(address(boys).balance, 0.9 ether);
         vm.expectRevert(QuantumBoys.NothingToWithdraw.selector);
         boys.withdraw();
 
@@ -457,7 +474,8 @@ contract QuantumBoysTest is Base {
         boys.buy{value: 0.5 ether}(1, address(bobSeal));
         assertEq(boys.ownerOf(1), address(bobSeal));
         assertTrue(boys.isSealed(1));
-        assertEq(address(seal).balance, 0.5 ether);
+        assertEq(address(seal).balance, 0.45 ether); // 0.5 less the 10% fee
+        assertEq(address(boys.royaltySplitter()).balance, 0.05 ether);
         (seller,,,,) = boys.listings(1);
         assertEq(seller, address(0));
     }
@@ -536,11 +554,11 @@ contract QuantumBoysTest is Base {
         seller.list(boys, 1, 1 ether);
         vm.prank(bob);
         boys.buy{value: 1 ether}(1, bob);
-        assertEq(boys.proceedsOf(address(seller)), 1 ether);
-        assertEq(boys.proceedsOwed(), 1 ether);
+        assertEq(boys.proceedsOf(address(seller)), 0.9 ether);
+        assertEq(boys.proceedsOwed(), 0.9 ether);
         // the sale money stays separate from the seller's proceeds
         boys.withdraw();
-        assertEq(address(boys).balance, 1 ether);
+        assertEq(address(boys).balance, 0.9 ether);
         vm.expectRevert(QuantumBoys.PayFailed.selector);
         seller.claim(boys);
     }
