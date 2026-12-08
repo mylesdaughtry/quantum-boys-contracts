@@ -243,16 +243,17 @@ export class SealWallet {
     return { seal, created: false };
   }
 
-  /** Creates the Seal for these keys (both sign). Returns its address. */
-  async createSeal(from, main, backup) {
+  /** Creates the Seal for these keys (both sign); its orders wait `orderDelay` seconds. Returns its address. */
+  async createSeal(from, main, backup, orderDelay = S.DEFAULT_ORDER_DELAY) {
+    orderDelay = S.checkWait(orderDelay);
     for (const k of [main.key, backup.key]) {
       if (!(await this.#trusted(k.verifier))) throw new Error(`New Seals can't be made on verifier ${k.verifier}: it is not trusted (proved broken).`);
     }
     const seal = await this.sealAddress(main, backup);
     if (await this.chain.read(this.factory, 'isSeal', [seal])) return { seal, existed: true };
-    const args = [[main.key.verifier, main.key.keyHash], [backup.key.verifier, backup.key.keyHash]];
+    const args = [[main.key.verifier, main.key.keyHash], [backup.key.verifier, backup.key.keyHash], orderDelay];
     const digest = await this.#same(
-      S.createDigest({ chainId: this.chainId, factory: this.factory, seal }, main.key, backup.key),
+      S.createDigest({ chainId: this.chainId, factory: this.factory, seal }, main.key, backup.key, orderDelay),
       'createDigest',
       this.factory,
       args,
@@ -261,7 +262,7 @@ export class SealWallet {
     const receipt = await this.chain.sendAndWait({
       from,
       to: this.factory,
-      data: C.createSeal(main.key, main.publicKey, mainSig, backup.key, backup.publicKey, backupSig),
+      data: C.createSeal(main.key, main.publicKey, mainSig, backup.key, backup.publicKey, backupSig, orderDelay),
     });
     return { seal, existed: false, receipt };
   }
@@ -269,7 +270,7 @@ export class SealWallet {
   /** Everything about a Seal's state. */
   async state(seal) {
     const r = (name, args) => this.chain.read(seal, name, args);
-    const [main, backup, epoch, nonce, runs, recoveryId, lockedDown, locked, isProtected, pending, balance] = await Promise.all([
+    const [main, backup, epoch, nonce, runs, recoveryId, lockedDown, locked, isProtected, pending, balance, orderDelay] = await Promise.all([
       r('main'),
       r('backup'),
       r('epoch'),
@@ -281,6 +282,7 @@ export class SealWallet {
       r('isProtected'),
       r('pendingRecovery'),
       this.chain.balance(seal),
+      r('orderDelay'),
     ]);
     const k = ([verifier, keyHash]) => ({ verifier: lc(verifier), keyHash: lc(keyHash) });
     return {
@@ -294,6 +296,7 @@ export class SealWallet {
       lockedDown,
       locked,
       isProtected,
+      orderDelay,
       backupTrusted: await this.#trusted(backup[0]),
       recovery: pending[3] === 0n ? null : { newMain: k(pending[0]), newBackup: k(pending[1]), id: pending[2], readyAt: pending[3] },
       balance,
@@ -354,13 +357,17 @@ export class SealWallet {
   // ---------------------------------------------------------------- the box: main-key orders
 
   /**
-   * Terms for an order. The deadline must leave room for the 3-day wait: by default the order
-   * can run for 7 days after it is ready. Name `relayer` (the account that will send the queue),
+   * Terms for an order on `seal`. The deadline must leave room for the Seal's wait (read from it
+   * unless `wait` is given): by default the order can run for 7 days after it is ready. Name `relayer` (the account that will send the queue),
    * so nobody can copy the signed order from the public mempool and send it first.
    */
-  async orderTerms({ validDays = 7, relayerFee = 0n, relayer = S.ZERO, minGas = 0n } = {}) {
+  async orderTerms({ seal, wait, validDays = 7, relayerFee = 0n, relayer = S.ZERO, minGas = 0n } = {}) {
+    if (wait === undefined) {
+      if (!seal) throw new Error('orderTerms: name the Seal (or its wait)');
+      wait = await this.chain.read(seal, 'orderDelay');
+    }
     const now = await this.chain.now();
-    return { deadline: now + S.ORDER_DELAY + BigInt(validDays) * 86400n, relayerFee, relayer: lc(relayer), minGas };
+    return { deadline: now + BigInt(wait) + BigInt(validDays) * 86400n, relayerFee, relayer: lc(relayer), minGas };
   }
 
   /**
@@ -369,7 +376,7 @@ export class SealWallet {
    * sent, so the caller can remember the order as its own even if the send never confirms.
    */
   async queue(from, seal, main, calls, terms, { beforeSend } = {}) {
-    terms ??= await this.orderTerms({ relayer: from });
+    terms ??= await this.orderTerms({ seal, relayer: from });
     await this.#mustBe(seal, 'main', main);
     const at = await this.at(seal);
     const nonce = await this.chain.read(seal, 'nonce');
@@ -385,7 +392,7 @@ export class SealWallet {
     return { seal: lc(seal), order, nonce, calls, terms, readyAt, receipt };
   }
 
-  /** Runs a waiting order once its 3 days have passed. Anyone can send this. */
+  /** Runs a waiting order once its wait has passed. Anyone can send this. */
   async run(from, { seal, calls, terms, nonce }) {
     return this.chain.sendAndWait({ from, to: seal, data: C.run(calls, terms, nonce) });
   }
@@ -498,7 +505,7 @@ export class SealWallet {
     return { chainId: at.chainId, seal: at.seal, epoch: at.epoch, to: at.seal, data: C.lockdown(backup.publicKey, await backup.sign(digest)) };
   }
 
-  /** Both keys sign `calls`, which run at once (no 3-day wait, works in lockdown). */
+  /** Both keys sign `calls`, which run at once (no wait, works in lockdown). */
   async executeWithBoth(from, seal, main, backup, calls, { validMinutes = 60, relayerFee = 0n, relayer, minGas = 0n } = {}) {
     await this.#mustBe(seal, 'main', main);
     await this.#mustBe(seal, 'backup', backup);

@@ -11,7 +11,7 @@ import * as slh from '../core/slh.js';
 import * as S from '../core/seal.js';
 import { lock, unlock, backupCode, readBackupCode } from '../core/keystore.js';
 import { explainRevert, Chain } from '../core/rpc.js';
-import { createAddress, rlpInteger, launchPlan, checkLaunchMessage } from '../core/launch.js';
+import { createAddress, rlpInteger, launchPlan, checkLaunchMessage, TREASURY_ORDER_DELAY } from '../core/launch.js';
 import { SealWallet, decodeListing, listingProblem, orderState, orderFee, findSignedEpoch } from '../core/wallet.js';
 
 const json = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8'));
@@ -238,7 +238,8 @@ test('backup codes read back, and typos are caught', () => {
 
 test('revert reasons come out in plain words', () => {
   const sel = (s) => toHex(keccak(s).slice(0, 4));
-  assert.match(explainRevert(sel('OrderNotReady()')), /3-day wait/);
+  assert.match(explainRevert(sel('OrderNotReady()')), /still in its wait/);
+  assert.match(explainRevert(sel('BadDelay()')), /3 to 30 days/);
   const inner = sel('ERC721InsufficientApproval(address,uint256)') + '00'.repeat(64);
   const outer = encodeCall('CallFailed(uint256,bytes)', [1n, inner]);
   assert.match(explainRevert(outer), /call 2 of the action failed: not allowed/);
@@ -277,7 +278,9 @@ test('the launch message is rebuilt from chain, deployer, nonce and the two keys
   assert.equal(p.main.keyHash, toHex(keccak(falcon.toCompactKey(k.falconPublicKey))));
   assert.equal(p.backup.keyHash, toHex(keccak(k.slhPublicKey)));
   assert.equal(p.treasury, S.sealAddress(p.factory, p.implementation, p.main, p.backup));
-  assert.equal(p.digest, S.createDigest({ chainId: 1n, factory: p.factory, seal: p.treasury }, p.main, p.backup));
+  assert.equal(TREASURY_ORDER_DELAY, 7n * 86400n); // as DeployQuantumBoys.TREASURY_ORDER_DELAY
+  assert.equal(p.treasuryOrderDelay, TREASURY_ORDER_DELAY);
+  assert.equal(p.digest, S.createDigest({ chainId: 1n, factory: p.factory, seal: p.treasury }, p.main, p.backup, TREASURY_ORDER_DELAY));
   assert.deepEqual(p.message, S.message(p.digest));
   // the compact Falcon key gives the same plan
   assert.equal(launchPlan({ chainId: 1n, deployer: DEPLOYER, nonce: 5n, ...k, falconPublicKey: falcon.toCompactKey(k.falconPublicKey) }).digest, p.digest);
@@ -530,4 +533,20 @@ test('events are asked for in block ranges; a refused range is split, and one th
   for (const f of r.failed) for (let b = Number(f.from); b <= Number(f.to); b++) covered.add(b);
   assert.equal(covered.size, 10000);
   assert.equal(r.logs.length, answered.length);
+});
+
+test('the wait a holder picks: 3 to 30 days, signed with the rest of the creation message', () => {
+  const at = { chainId: 1n, factory: '0x' + '11'.repeat(20), seal: '0x' + '22'.repeat(20) };
+  const m = { verifier: '0x' + '33'.repeat(20), keyHash: '0x' + '44'.repeat(32) };
+  const b = { verifier: '0x' + '55'.repeat(20), keyHash: '0x' + '66'.repeat(32) };
+  assert.equal(S.DEFAULT_ORDER_DELAY, 7n * 86400n);
+  for (const bad of [0n, S.MIN_ORDER_DELAY - 1n, S.MAX_ORDER_DELAY + 1n]) {
+    assert.throws(() => S.createDigest(at, m, b, bad), /3 to 30 days/);
+    assert.throws(() => S.call.setOrderDelay(bad), /3 to 30 days/);
+  }
+  assert.throws(() => S.createDigest(at, m, b), /Cannot convert|3 to 30 days/); // no default here: the caller says
+  const week = S.createDigest(at, m, b, S.DEFAULT_ORDER_DELAY);
+  assert.notEqual(week, S.createDigest(at, m, b, S.MAX_ORDER_DELAY));
+  assert.equal(S.createDigest(at, m, b, S.MIN_ORDER_DELAY).length, 66);
+  assert.equal(S.call.setOrderDelay(S.MAX_ORDER_DELAY), encodeCall('setOrderDelay(uint64)', [30n * 86400n]));
 });

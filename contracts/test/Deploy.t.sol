@@ -125,7 +125,8 @@ contract DeployTest is Test {
         assertEq(address(d.factory), p.factory);
         assertEq(d.factory.implementation(), p.implementation);
         assertEq(address(d.treasury), p.treasury);
-        assertEq(d.factory.createDigest(p.main, p.backup), p.digest);
+        assertEq(d.factory.createDigest(p.main, p.backup, s.TREASURY_ORDER_DELAY()), p.digest);
+        assertEq(d.treasury.orderDelay(), 7 days, "the treasury waits a week");
         assertEq(d.boys.treasury(), p.treasury);
         assertTrue(d.registry.isTrustedFor(d.falcon, 1) && d.registry.isTrustedFor(d.slh, 2));
         assertEq(d.registry.bountyOf(d.falcon) + d.registry.bountyOf(d.slh), 0, "bounties launch empty");
@@ -588,6 +589,14 @@ contract DeployTest is Test {
         _checkWith(d, a, "treasury is not a factory Seal");
         vm.mockCall(address(d.boys), abi.encodeWithSignature("treasury()"), abi.encode(other));
         _checkWith(d, a, "QuantumBoys wiring");
+    }
+
+    /// The treasury waits the week both treasury keys signed for (TREASURY_ORDER_DELAY).
+    function test_check_catchesATreasuryWaitOtherThanPlanned() public {
+        (DeployQuantumBoys.Deployment memory d, DeployQuantumBoys.Inputs memory a) = _launch(true);
+        assertEq(d.treasury.orderDelay(), s.TREASURY_ORDER_DELAY());
+        vm.mockCall(address(d.treasury), abi.encodeWithSignature("orderDelay()"), abi.encode(uint64(3 days)));
+        _checkWith(d, a, "treasury Seal's wait is not the planned one");
     }
 
     function test_check_catchesAVerifierTheRegistryDoesNotBack() public {

@@ -86,6 +86,9 @@ contract DeployQuantumBoys is Script {
     uint256 internal constant TX_GAS_CAP = 1 << 24; // EIP-7825
     uint256 internal constant DRY_RUN_FALCON_GAS = 4_000_000;
     bytes32 internal constant CREATE_TAG = keccak256("QuantumBoys/SealFactory/v2:create"); // as SealFactory
+    /// How long the treasury Seal's main-key orders wait (a holder's default). Both treasury keys
+    /// sign it with the rest of the launch message; the treasury can change it later with both keys.
+    uint64 public constant TREASURY_ORDER_DELAY = 7 days;
     bytes internal constant DRY_RUN_FALCON_KEY = "dry-run treasury falcon key";
     string internal constant ART_FILE = "../art/build/art.bin";
     /// keccak256 of the stand-in art file (art/build/art.bin as the repository ships it) with its
@@ -183,6 +186,7 @@ contract DeployQuantumBoys is Script {
         console2.log("registry          ", p.registry);
         console2.log("Seal factory      ", p.factory);
         console2.log("treasury Seal     ", p.treasury);
+        console2.log("  its wait (days) ", uint256(TREASURY_ORDER_DELAY) / 1 days);
         uint256 artTxs = ArtData.count(inp.art.length, ArtData.CHUNK);
         console2.log(
             string.concat(
@@ -272,7 +276,8 @@ contract DeployQuantumBoys is Script {
         p.main = Seal.Key(p.falcon, keccak256(inp.falconPk));
         p.backup = Seal.Key(p.slh, keccak256(inp.slhPk));
         p.treasury = Clones.predictDeterministicAddress(p.implementation, keccak256(abi.encode(p.main, p.backup)), p.factory);
-        p.digest = keccak256(abi.encode(CREATE_TAG, block.chainid, p.factory, p.treasury, p.main, p.backup));
+        p.digest =
+            keccak256(abi.encode(CREATE_TAG, block.chainid, p.factory, p.treasury, p.main, p.backup, TREASURY_ORDER_DELAY));
         p.message = PQVerify.message(p.digest);
     }
 
@@ -315,7 +320,10 @@ contract DeployQuantumBoys is Script {
         d.factory = SealFactory(
             _core(inp, 3, p.factory, abi.encodePacked(type(SealFactory).creationCode, abi.encode(p.registry)), "SealFactory")
         );
-        require(d.factory.createDigest(p.main, p.backup) == p.digest, "the factory's digest differs from the plan");
+        require(
+            d.factory.createDigest(p.main, p.backup, TREASURY_ORDER_DELAY) == p.digest,
+            "the factory's digest differs from the plan"
+        );
 
         d.treasury = Seal(payable(p.treasury));
         if (d.factory.isSeal(p.treasury)) {
@@ -323,9 +331,13 @@ contract DeployQuantumBoys is Script {
         } else {
             bytes memory falconSig = inp.dryRun ? DryRunFalcon(p.falcon).sign(inp.falconPk, p.message) : inp.falconSig;
             bytes memory data =
-                abi.encodeCall(SealFactory.createSeal, (p.main, inp.falconPk, falconSig, p.backup, inp.slhPk, inp.slhSig));
+                abi.encodeCall(
+                    SealFactory.createSeal,
+                    (p.main, inp.falconPk, falconSig, p.backup, inp.slhPk, inp.slhSig, TREASURY_ORDER_DELAY)
+                );
             uint256 g = gasleft();
-            address t = d.factory.createSeal(p.main, inp.falconPk, falconSig, p.backup, inp.slhPk, inp.slhSig);
+            address t =
+                d.factory.createSeal(p.main, inp.falconPk, falconSig, p.backup, inp.slhPk, inp.slhSig, TREASURY_ORDER_DELAY);
             _txFits(inp, "treasury Seal", g - gasleft(), data, false);
             require(t == p.treasury, "treasury Seal not at its planned address");
         }
@@ -505,6 +517,7 @@ contract DeployQuantumBoys is Script {
                     && d.treasury.pendingRecovery().readyAt == 0,
                 "treasury Seal already used"
             );
+            require(d.treasury.orderDelay() == TREASURY_ORDER_DELAY, "treasury Seal's wait is not the planned one");
         }
 
         // 6. The art: the renderer holds exactly this art file, in data contracts that can't be

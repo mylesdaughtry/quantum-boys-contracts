@@ -19,7 +19,11 @@ export const TAGS = {
   lockdown: tag('QuantumBoys/Seal/v2:lockdown'),
 };
 
-export const ORDER_DELAY = 3n * 24n * 3600n;
+/** A Seal's main-key orders wait its own orderDelay, which its holder picks: 3 to 30 days. */
+export const MIN_ORDER_DELAY = 3n * 24n * 3600n;
+export const MAX_ORDER_DELAY = 30n * 24n * 3600n;
+/** What a new Seal waits unless its holder picks otherwise (the treasury waits this too). */
+export const DEFAULT_ORDER_DELAY = 7n * 24n * 3600n;
 export const RECOVERY_DELAY = 7n * 24n * 3600n;
 export const ZERO = '0x0000000000000000000000000000000000000000';
 export const ZERO32 = '0x' + '00'.repeat(32);
@@ -71,8 +75,19 @@ function d(types, values) {
   return toHex(keccak(encode(types, values)));
 }
 
-export function createDigest({ chainId, factory, seal }, main, backup) {
-  return d(['bytes32', 'uint256', 'address', 'address', KEY, KEY], [TAGS.create, chainId, factory, seal, keyTuple(main), keyTuple(backup)]);
+/** Throws unless `orderDelay` (seconds) is a wait a Seal accepts; returns it as a bigint. */
+export function checkWait(orderDelay) {
+  const w = BigInt(orderDelay);
+  if (w < MIN_ORDER_DELAY || w > MAX_ORDER_DELAY) throw new Error('The wait must be from 3 to 30 days.');
+  return w;
+}
+
+/** What both keys sign to create their Seal, whose orders will wait `orderDelay` seconds. */
+export function createDigest({ chainId, factory, seal }, main, backup, orderDelay) {
+  return d(
+    ['bytes32', 'uint256', 'address', 'address', KEY, KEY, 'uint64'],
+    [TAGS.create, chainId, factory, seal, keyTuple(main), keyTuple(backup), checkWait(orderDelay)],
+  );
 }
 
 /** An order for the box (queue), or with both = true an action for executeWithBoth. */
@@ -109,9 +124,9 @@ export const possessionDigest = ({ chainId, seal, epoch }, k) =>
 
 export const SIG = {
   // SealFactory
-  createSeal: `createSeal(${KEY},bytes,bytes,${KEY},bytes,bytes)`,
+  createSeal: `createSeal(${KEY},bytes,bytes,${KEY},bytes,bytes,uint64)`,
   sealAddress: `sealAddress(${KEY},${KEY})`,
-  createDigest: `createDigest(${KEY},${KEY})`,
+  createDigest: `createDigest(${KEY},${KEY},uint64)`,
   isSeal: 'isSeal(address)',
   implementation: 'implementation()',
   registry: 'registry()', // also a Seal's
@@ -130,6 +145,7 @@ export const SIG = {
   setMain: `setMain(${KEY},bytes,bytes)`,
   setBackup: `setBackup(${KEY},bytes,bytes)`,
   cancelRecovery: 'cancelRecovery()',
+  setOrderDelay: 'setOrderDelay(uint64)',
   // Seal: views
   main: 'main()',
   backup: 'backup()',
@@ -139,6 +155,7 @@ export const SIG = {
   recoveryId: 'recoveryId()',
   lockedDown: 'lockedDown()',
   locked: 'locked()',
+  orderDelay: 'orderDelay()',
   orders: 'orders(bytes32)',
   pendingRecovery: 'pendingRecovery()',
   isProtected: 'isProtected()',
@@ -197,6 +214,7 @@ export const RETURNS = {
   recoveryId: ['uint64'],
   lockedDown: ['bool'],
   locked: ['bool'],
+  orderDelay: ['uint64'],
   orders: ['(uint64,address)'],
   pendingRecovery: [`(${KEY},${KEY},uint64,uint64)`],
   isProtected: ['bool'],
@@ -238,8 +256,8 @@ export const ALG = { FALCON_512: 1, SLH_DSA_SHA2_128S: 2 };
 // ------------------------------------------------------------------ calldata
 
 export const call = {
-  createSeal: (main, mainPk, mainSig, backup, backupPk, backupSig) =>
-    encodeCall(SIG.createSeal, [keyTuple(main), mainPk, mainSig, keyTuple(backup), backupPk, backupSig]),
+  createSeal: (main, mainPk, mainSig, backup, backupPk, backupSig, orderDelay) =>
+    encodeCall(SIG.createSeal, [keyTuple(main), mainPk, mainSig, keyTuple(backup), backupPk, backupSig, checkWait(orderDelay)]),
   queue: (calls, terms, pk, sig) => encodeCall(SIG.queue, [calls.map(callTuple), termsTuple(terms), pk, sig]),
   run: (calls, terms, nonce) => encodeCall(SIG.run, [calls.map(callTuple), termsTuple(terms), nonce]),
   cancelOrder: (order, pk, sig) => encodeCall(SIG.cancelOrder, [order, pk, sig]),
@@ -256,6 +274,7 @@ export const call = {
   setMain: (k, pk, possession) => encodeCall(SIG.setMain, [keyTuple(k), pk, possession]),
   setBackup: (k, pk, possession) => encodeCall(SIG.setBackup, [keyTuple(k), pk, possession]),
   cancelRecovery: () => encodeCall(SIG.cancelRecovery),
+  setOrderDelay: (orderDelay) => encodeCall(SIG.setOrderDelay, [checkWait(orderDelay)]),
   // QuantumBoys
   mint: (to, quantity) => encodeCall(SIG.mint, [to, quantity]),
   transfer: (from, to, id) => encodeCall(SIG.safeTransferFrom, [from, to, id]),

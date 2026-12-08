@@ -159,6 +159,7 @@ function checkLaunch(message, own) {
   treasury main key   ${plan.main.keyHash}   (keccak256 of the Falcon key)
   treasury backup key ${plan.backup.keyHash}   (keccak256 of the SLH-DSA key)
   treasury Seal     ${a(plan.treasury)}   (where the sale money goes)
+  treasury wait     ${plan.treasuryOrderDelay / 86400n} days   (main-key orders wait this long)
   digest            ${plan.digest}`);
   try {
     checkLaunchMessage(message, plan);

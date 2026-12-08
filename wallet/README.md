@@ -5,7 +5,8 @@ post-quantum keys in the browser, and a command-line key tool for the same keys 
 it to sign the launch).
 
 - **Main key**: Falcon-512. Kept in a password-locked key file. Signs everyday actions, which wait
-  3 days in the box before they run.
+  in the box before they run: 3 to 30 days, picked when the Seal is made (7 suggested), and
+  changeable later ("Change the wait").
 - **Backup key**: SLH-DSA-SHA2-128s. Kept as an 84-character backup code written on paper. It can
   sound the alarm, recover the Seal if the main key is lost (after 7 days), and, with the main
   key, act at once.
@@ -57,7 +58,7 @@ same way: the page is these files and nothing else.
   listed Boy into the Seal.
 - Send a Boy (to another Seal it stays sealed; to a plain wallet it is unsealed, with a warning),
   list it for sale, end a listing, send ETH out, collect sale money. Each one asks: main key
-  through the box (3 days), or both keys now.
+  through the box (the Seal's wait), or both keys now.
 - Waiting orders: run them when ready, tear them up. Each card shows the order's fee and who gets
   it, the named sender and its last day. An order not made on this device is shown in red with a
   pointer to the alarm; one whose contents can't be read is shown as waiting ("sound the alarm

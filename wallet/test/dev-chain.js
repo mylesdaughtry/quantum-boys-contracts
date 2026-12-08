@@ -21,7 +21,7 @@ Local chain ready at ${local.rpc} (the sale opens in a minute).
   Falcon verifier   ${local.plan.falconVerifier}
   SLH-DSA verifier  ${local.plan.slhDsaVerifier}
 
-Skip time ahead (for the 3-day box and the 7-day recovery):
+Skip time ahead 3 days (repeat it for a longer wait in the box, or for the 7-day recovery):
   cast rpc evm_increaseTime 259200 --rpc-url ${local.rpc} && cast rpc evm_mine --rpc-url ${local.rpc}
 
 Ctrl-C stops the chain and removes what this wrote.`);

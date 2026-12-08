@@ -40,6 +40,9 @@ export function createAddress(sender, nonce) {
  * falconPublicKey: the standard 897-byte key (header 0x09) or the verifier's 1,024-byte form.
  * slhPublicKey: the 32 raw bytes.
  */
+/** The treasury Seal's wait for main-key orders, as DeployQuantumBoys.TREASURY_ORDER_DELAY. */
+export const TREASURY_ORDER_DELAY = S.DEFAULT_ORDER_DELAY;
+
 export function launchPlan({ chainId, deployer, nonce, falconPublicKey, slhPublicKey }) {
   const chain = BigInt(chainId);
   if (chain <= 0n) throw new Error('chain id: want a positive number');
@@ -59,7 +62,7 @@ export function launchPlan({ chainId, deployer, nonce, falconPublicKey, slhPubli
   const backup = { verifier: slhVerifier, keyHash: toHex(keccak(spk)) };
   if (main.keyHash === backup.keyHash) throw new Error('the two treasury keys are the same');
   const treasury = S.sealAddress(factory, implementation, main, backup);
-  const digest = S.createDigest({ chainId: chain, factory, seal: treasury }, main, backup);
+  const digest = S.createDigest({ chainId: chain, factory, seal: treasury }, main, backup, TREASURY_ORDER_DELAY);
   return {
     chainId: chain,
     deployer: who,
@@ -72,6 +75,7 @@ export function launchPlan({ chainId, deployer, nonce, falconPublicKey, slhPubli
     main,
     backup,
     treasury,
+    treasuryOrderDelay: TREASURY_ORDER_DELAY,
     digest,
     message: S.message(digest),
   };

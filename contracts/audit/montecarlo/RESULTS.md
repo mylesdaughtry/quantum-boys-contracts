@@ -91,7 +91,7 @@ code by `test_montecarlo_offsetVectors` in `test/Renderer.t.sol`.
 ## 4. A thief with one key against the holder
 
 `mc_race.py`, 200,000 trials per cell. The rules are the contract's (3 days for a main-key order,
-7 days for a recovery). **How holders behave is assumed, not measured**: how often they look, and
+7 days for a recovery; holders now pick 3 to 30 days, run in section 4b). **How holders behave is assumed, not measured**: how often they look, and
 that once they notice they act in a median 6 hours (5% take over 43 hours). The assumptions are at
 the top of the file.
 
@@ -115,3 +115,23 @@ Chance the thief wins:
 
 **What it means:** the box protects holders who look often or have something watching. The wallet
 makes the pre-signed alarm file, but nothing in this repository watches a Seal or alerts a holder.
+
+### 4b. The holder picks the wait (2026-12-07)
+
+The owner decided each holder picks their Seal's wait for main-key orders, 3 to 30 days, with 7
+suggested (outside audit 1, OA-1). `mc_race.py` now runs the main-key table for 3, 7 and 30 days
+(same assumptions, same seed). Chance a main-key thief's order goes through, nothing watching:
+
+| The holder looks | 3-day wait | 7-day wait | 30-day wait |
+| --- | --- | --- | --- |
+| every day | 2.87% | 0.35% | under 0.01% |
+| every 3 days | 15.65% | 0.57% | under 0.01% |
+| every week, like clockwork | 63.78% | 7.10% | under 0.01% |
+| about weekly, irregular | 70.18% | 40.00% | 1.48% |
+| about every 2 weeks, irregular | 83.59% | 62.84% | 12.16% |
+| about monthly, irregular | 91.96% | 80.68% | 37.38% |
+
+With a watchtower up 90% of the time that sounds the holder's pre-signed alarm itself: at most
+0.04% with a 3-day wait, and 0 in 200,000 for every row with 7 or 30 days. A watcher that runs only
+while the holder's browser is open is a watchtower with lower uptime, so its real figure sits between
+the two columns. The backup-key table is unchanged (the recovery wait is still 7 days).

@@ -28,7 +28,8 @@
     <p>Your Boys live in a <b>Seal</b>: a wallet on Ethereum that only moves things when your
       post-quantum keys sign. Your usual wallet (MetaMask or similar) only pays the gas.</p>
     <p class="dim">Two keys: the <b>main key</b> (Falcon-512), kept in a password-locked key file,
-      signs everyday actions, and they wait 3 days before they run. The <b>backup key</b>
+      signs everyday actions, and they wait before they run: 3 to 30 days, as you choose when you
+      create the Seal (7 unless you change it). The <b>backup key</b>
       (SLH-DSA), kept as a code you write down, can sound the alarm, recover the Seal if the main
       key is lost, and, together with the main key, act at once. Keys are made and used here in
       your browser; nothing is sent anywhere except the signed transactions.</p>
@@ -86,7 +87,7 @@
 
   <section id="orders" hidden>
     <h2>Waiting orders (the box)</h2>
-    <p class="dim">Orders the main key signs wait 3 days, then anyone can run them. If you see one
+    <p class="dim">Orders the main key signs wait your Seal's wait (shown above), then anyone can run them. If you see one
       you did not make, your main key is in the wrong hands: sound the alarm below.</p>
     <div class="row">
       <button id="orders-refresh">Check again</button>

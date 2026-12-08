@@ -92,7 +92,7 @@ waiting order's id (the epoch) and nothing can be queued while locked. It stays 
 
 | Piece | What it does | Cost |
 | --- | --- | --- |
-| B1 Orders wait | A main-key action is queued and can run 3 days later (`queue`, `run`). Both keys act at once (`executeWithBoth`). | Every main-key action, including listing and accepting an offer, takes 3 days. Holders who want speed sign with both keys. |
+| B1 Orders wait | A main-key action is queued and can run 3 days later (`queue`, `run`); since outside audit 1 each holder picks the wait, 3 to 30 days. Both keys act at once (`executeWithBoth`). | Every main-key action, including listing and accepting an offer, takes 3 days. Holders who want speed sign with both keys. |
 | B2 Tear up | The main key cancels a waiting order (`cancelOrder`). | None. |
 | B3 Alarm | The backup key's `lockdown` kills every waiting order, listing and outstanding signature (the epoch goes up) and shuts the main key out, including from cancelling a recovery, until a recovery replaces it or both keys call `endLockdown`. It only counts while the backup verifier is trusted. | **Trade-off (chosen by the owner, 2026-12-05, over a stalemate where neither key wins):** with one key each, the backup key now wins. A thief with the backup key, against an owner holding only the main key, takes the Seal after 7 days (before, the main key could cancel). An owner with both keys still stops it at once. While SLH-DSA's verifier is trusted but broken, a forger can keep sounding alarms (griefing, not theft) until it is frozen; both keys still work throughout. |
 | B4 Jail | A run needs the main verifier to be trusted at run time, so a freeze (a canary proof) during the wait jails every waiting order. | None. |
@@ -109,7 +109,7 @@ by a test (see the mutation note in the box section for the method).
 | Piece | What it does | Cost |
 | --- | --- | --- |
 | C1 Canary keys | `canaryKey(alg, index)`: public keys from keccak of a fixed phrase, any index. Falcon: 512 coefficients uniform mod q (rejection sampling), in the compact NTT form; signing for one is SIS. SLH-DSA: 32 hash bytes; signing needs a SHA-256 preimage. | Only Falcon-512 and SLH-DSA-SHA2-128s. A new algorithm needs a new registry. A later verifier that takes another key encoding can't be proved broken. |
-| C2 Freeze by proof | Anyone commits, then a block later shows a signature the verifier accepts under a canary key (any message). The verifier is frozen for good, for every Seal. | **A secret break:** someone who finds a flaw and attacks Seals directly instead of proving it isn't stopped until someone reproduces it on a canary key. Until then holders rely on the box (3 days), their alarm and their watchtower. A flaw that only works on some keys is still provable (any index, any message), but one that only works on keys of a special form may not be. |
+| C2 Freeze by proof | Anyone commits, then a block later shows a signature the verifier accepts under a canary key (any message). The verifier is frozen for good, for every Seal. | **A secret break:** someone who finds a flaw and attacks Seals directly instead of proving it isn't stopped until someone reproduces it on a canary key. Until then holders rely on the box (3 days then; now the wait each holder picks, 3 to 30), their alarm and their watchtower. A flaw that only works on some keys is still provable (any index, any message), but one that only works on keys of a special form may not be. |
 | C3 Bounties | `fund(verifier)` adds ETH to that verifier's bounty; the prover is owed it (`claim`). Per verifier, so a fake listing can't drain real bounties. Commit-reveal stops mempool copying. | Launches empty (owner's decision, 2026-12-06); anyone, including the treasury, can add later. ETH on a verifier never proved broken stays in the registry. |
 | C4 Open listing | Anyone lists a verifier (30-day wait, during which a proof kills it). Nobody is moved; holders opt in. New Seals start on launch verifiers only. | Holders must judge new verifiers themselves (the wallet app should warn). New Seals can't start on a newer verifier; they opt in after creation. |
 | C5 Watchtower | A holder pre-signs an alarm (it names only the epoch) and hands it to anyone. It can only sound the alarm. | It goes stale when the keys change; the holder hands over a fresh one. |
@@ -358,6 +358,42 @@ its own; two holders of one backup key can restart each other's recovery; the 10
 side effects (D7); the reveal block's builder. Not yet addressed from sections 5 and 6 of the
 report: H-2 to H-5, H-10, H-11, H-13 to H-15, H-17, H-18, H-22, the builder's machine-dependence items,
 and the leads (decide, test or document each before the external audit).
+
+---
+
+### Outside audit 1 (2026-12-07)
+
+The first audit from outside: an AI audit service (four agents, one each for math, permissions,
+economics and control flow, and a judge that reproduced, merged and ranked their findings) read
+the public repository at `fa5c7ff`, the freeze of 2026-12-07, and was asked to look hardest at the
+post-quantum path. Report: `OUTSIDE-AUDIT-1-2026-12-07.md`. 1 medium, 2 low. Its judge read both
+launch verifiers and the libraries under them against Falcon round 3 and FIPS 205 and found no
+forgery flaw in them.
+
+| # | Finding | Status | Test |
+| --- | --- | --- | --- |
+| OA-1 (medium) | The canary freeze catches only forgeries made from nothing on a random key. A break that starts from a holder's real key or one of their published signatures (a message not fully bound, the secrets of one real signature reused, NTRU key recovery) can't be shown on a canary, so nobody can freeze the verifier: forged orders run after 3 days for every holder who isn't watching. This is A2's reopen condition. | **Kept as a known limit, the owner's decision (2026-12-07), with a holder-chosen wait added.** The canary stays as it is and the docs say what it can't catch (README step 8, the registry's NatSpec, KNOWN-STATE A2). Each holder now picks their Seal's wait for main-key orders, 3 to 30 days (7 suggested), so a forged order sits in public as long as the holder wants, for the backup key's alarm; the extension is to watch Seals and sound a holder's pre-signed alarm. Not taken: witness keys (real keys from a ceremony, private halves destroyed), because whoever kept one could freeze a verifier at will and the owner had nobody independent to share them with. | `test_wait_theHolderChoosesIt`, `test_wait_outsideThreeToThirtyDaysIsRefused`, `test_wait_bothKeysSignIt`, `test_wait_bothKeysChangeItAtOnce`, `test_wait_shorteningWithTheMainKeyWaitsTheCurrentWait`; wallet: "the wait a holder picks", "both keys change the wait at once" |
+| OA-2 (low) | `minGas` was checked once, before the CALL's own costs and the copy of the call's data, and not again for later calls, so a call could start with less than the signed floor (189,553 of 200,000) and the action still counted | **Fixed.** Checked before each call, after its data is copied, with room for the CALL itself (40,000) and the 1/64 it keeps back. `minGas` now means "each call starts with at least this much". The wallet sends 0, which asks for nothing. | `test_gasFloor_run_theCallGetsMinGasAtTheLowestLimit`, `test_gasFloor_bothKeys_bigDataAndEveryCall`, `test_gasFloor_zeroAsksForNothingExtra` |
+| OA-3 (low) | An alarm that had stopped counting (its backup verifier frozen) came back when the holder moved the backup key to a sound verifier; a stolen backup key's alarm also outlived the key's replacement | **Fixed.** A new backup key ends the alarm, as a new main key already did, and both say so (`LockdownEnded`). A main-key order can reach `setBackup` only while no alarm holds. | `test_forgedAlarm_staysDeadAfterTheBackupKeyMoves`, `test_stolenBackup_replacingItEndsItsAlarm`, `test_keyChangeWithoutAnAlarm_endsNone` |
+
+Each test above fails on the old code (checked 2026-12-07), and the auditor's own two proof tests
+pass on the fixed code. Each new line was then removed or broken in turn (10 ways: the floor
+checked at zero, no room for the 1/64, no room for the CALL, the check before the data copy, no
+check, and five ways for the alarm and its event) and a test caught every one; the data-copy one
+needed the big call moved last, where the gas limit is tight.
+
+The holder's wait was checked the same way: 14 ways, all caught. In the Seal: `queue` ignores the
+wait; `initialize` doesn't set it; no lower limit, no upper limit, anyone may change it, a change
+does nothing, no `OrderDelayChanged` event, the wait isn't stored. In the factory: no limits at
+creation, no lower limit, no upper limit, the keys don't sign the wait, the factory sets a
+different wait. In the launch script: the check of the treasury's wait (60th check) skipped.
+
+After the fixes and the wait: 224 contract tests, 32 art builder tests, 44 wallet tests (26 unit,
+18 on a live local chain with the real verifiers) and the local launch rehearsal (23,300,770 gas
+in 8 transactions) all pass. Sizes: Seal 13,298 bytes (was 12,795), SealFactory 3,956 (was
+3,122), its deploy code 17,771 (was 16,536). The wait takes one more storage write when a Seal is
+created (about 25k gas); it shares a slot with the alarm flag, so sounding the alarm now costs
+about 20k less.
 
 ## Fix before launch, in priority order (as found in v1)
 

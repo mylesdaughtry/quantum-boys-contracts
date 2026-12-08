@@ -2,7 +2,7 @@
 pragma solidity 0.8.36;
 
 import {Clones} from "@openzeppelin/contracts/proxy/Clones.sol";
-import {Seal} from "./Seal.sol";
+import {Seal, ORDER_DELAY_MIN, ORDER_DELAY_MAX} from "./Seal.sol";
 import {VerifierRegistry} from "./VerifierRegistry.sol";
 import {PQVerify} from "./PQVerify.sol";
 
@@ -15,7 +15,8 @@ import {PQVerify} from "./PQVerify.sol";
 ///         or wrongly encoded key, main or backup, can't produce a Seal nobody can use or recover.
 ///
 ///         Rules for a new Seal: both verifiers are launch verifiers; the backup on
-///         SLH-DSA-SHA2-128s; two different keys. Anyone can list a verifier, so new Seals start
+///         SLH-DSA-SHA2-128s; two different keys; a wait for main-key orders from 3 to 30 days, which
+///         both keys sign (it is not part of the address). Anyone can list a verifier, so new Seals start
 ///         only on the launch ones; a holder moves to a newer verifier with their own signature.
 contract SealFactory {
     bytes32 internal constant CREATE_TAG = keccak256("QuantumBoys/SealFactory/v2:create");
@@ -31,6 +32,7 @@ contract SealFactory {
     error Untrusted();
     error BadSignature();
     error SealExists();
+    error BadDelay();
 
     constructor(VerifierRegistry registry_) {
         registry = registry_;
@@ -44,10 +46,16 @@ contract SealFactory {
         return Clones.predictDeterministicAddress(implementation, _salt(main, backup));
     }
 
-    /// @notice The message both keys sign to create their Seal.
-    function createDigest(Seal.Key calldata main, Seal.Key calldata backup) public view returns (bytes32) {
+    /// @notice The message both keys sign to create their Seal, with `orderDelay` (seconds) as
+    ///         its wait for main-key orders. Reverts for a wait the Seal would refuse.
+    function createDigest(Seal.Key calldata main, Seal.Key calldata backup, uint64 orderDelay)
+        public
+        view
+        returns (bytes32)
+    {
+        if (orderDelay < ORDER_DELAY_MIN || orderDelay > ORDER_DELAY_MAX) revert BadDelay();
         return keccak256(
-            abi.encode(CREATE_TAG, block.chainid, address(this), sealAddress(main, backup), main, backup)
+            abi.encode(CREATE_TAG, block.chainid, address(this), sealAddress(main, backup), main, backup, orderDelay)
         );
     }
 
@@ -58,9 +66,10 @@ contract SealFactory {
         bytes calldata mainSignature,
         Seal.Key calldata backup,
         bytes calldata backupPublicKey,
-        bytes calldata backupSignature
+        bytes calldata backupSignature,
+        uint64 orderDelay
     ) external returns (address seal) {
-        bytes32 digest = createDigest(main, backup); // checks the keys
+        bytes32 digest = createDigest(main, backup, orderDelay); // checks the keys and the wait
         bytes32 salt = _salt(main, backup);
         if (isSeal[Clones.predictDeterministicAddress(implementation, salt)]) revert SealExists();
         if (keccak256(mainPublicKey) != main.keyHash || keccak256(backupPublicKey) != backup.keyHash) revert BadKey();
@@ -70,7 +79,7 @@ contract SealFactory {
         ) revert BadSignature();
 
         seal = Clones.cloneDeterministic(implementation, salt);
-        Seal(payable(seal)).initialize(main, backup);
+        Seal(payable(seal)).initialize(main, backup, orderDelay);
         isSeal[seal] = true;
         emit SealCreated(seal, main, backup);
     }

@@ -4,9 +4,10 @@
     python3 -I contracts/audit/montecarlo/mc_race.py        (a few seconds)
 
 The rules, from contracts/src/seal/Seal.sol:
-  - A thief with a copy of the MAIN key can only queue an order; it runs after ORDER_DELAY = 3 days.
-    The holder stops it by tearing the order up, sounding the alarm with the backup key, or moving
-    the Boy out with both keys. So the holder has 3 days.
+  - A thief with a copy of the MAIN key can only queue an order; it runs after the Seal's wait
+    (orderDelay), which the holder picks: 3 to 30 days, 7 suggested (owner, 2026-12-07). The holder
+    stops it by tearing the order up, sounding the alarm with the backup key, or moving the Boy out
+    with both keys. So the holder has their wait; the tables show 3, 7 and 30 days.
   - A thief with a copy of the BACKUP key can lock the Seal down and start a recovery; it finishes
     after RECOVERY_DELAY = 7 days. The holder (who still has both keys) moves the Boy out with both
     keys. So the holder has 7 days. A watchtower can NOT stop this one by itself: the pre-signed
@@ -83,7 +84,8 @@ def table(window_days: float, title: str, tower_acts: bool, rng: random.Random) 
 
 def main() -> int:
     rng = random.Random(20261206)
-    table(3, "main key stolen: the thief's order runs; a watchtower can sound the alarm itself", True, rng)
+    for wait in (3, 7, 30):
+        table(wait, f"main key stolen, a {wait}-day wait: the thief's order runs; a watchtower can sound the alarm itself", True, rng)
     table(7, "backup key stolen: the thief's recovery finishes; a watchtower can only alert the holder", False, rng)
     return 0
 

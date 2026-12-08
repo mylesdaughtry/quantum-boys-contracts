@@ -73,7 +73,7 @@ contract RegressionsTest is Base {
         Seal.Key memory backup = _key(address(slh), aliceBackupPk);
         // creating a Seal on it is refused (new Seals start on launch verifiers), so nobody lands there by mistake
         vm.expectRevert(SealFactory.Untrusted.selector);
-        factory.createSeal(main, bytes("carol key"), hex"00", backup, aliceBackupPk, hex"00");
+        factory.createSeal(main, bytes("carol key"), hex"00", backup, aliceBackupPk, hex"00", WAIT);
 
         // a Seal whose verifier turned out broken: freeze it, then recover
         _freeze(address(falcon));
@@ -117,7 +117,7 @@ contract RegressionsTest is Base {
         Seal.Key memory main = Seal.Key(address(real), keccak256(pk));
         Seal.Key memory backup = _key(address(slh), aliceBackupPk);
         vm.startSnapshotGas("create");
-        try f.createSeal(main, pk, fakeSig, backup, aliceBackupPk, hex"00") {} catch {}
+        try f.createSeal(main, pk, fakeSig, backup, aliceBackupPk, hex"00", WAIT) {} catch {}
         uint256 createFalconPart = vm.stopSnapshotGas();
         assertGt(createFalconPart, 3_000_000, "the full Falcon check ran");
         assertLt(createFalconPart, TX_GAS_CAP / 3);

@@ -79,6 +79,20 @@ function fmtEth(wei) {
   return frac ? `${whole}.${frac}` : whole;
 }
 
+/** A wait in seconds, in words. */
+function fmtDays(seconds) {
+  const s = Number(BigInt(seconds));
+  if (s % 86400 === 0) return s === 86400 ? '1 day' : `${s / 86400} days`;
+  return `${(s / 86400).toFixed(1)} days`;
+}
+
+/** Days typed by the holder, as a wait in seconds (whole days, 3 to 30). */
+function waitOf(text) {
+  const n = Number(text);
+  if (!Number.isInteger(n) || n < 3 || n > 30) throw new Error('Pick a whole number of days from 3 to 30.');
+  return BigInt(n) * 86400n;
+}
+
 function parseEth(text) {
   const m = /^\s*(\d+)(?:\.(\d{0,18}))?\s*$/.exec(text);
   if (!m) throw new Error(`not an ETH amount: ${text}`);
@@ -458,11 +472,23 @@ async function makeNewKeys() {
   return true;
 }
 
+/** The holder picks how long main-key orders wait (7 days unless they change it). */
+async function pickWait() {
+  const days = h('input', { type: 'number', min: 3, max: 30, step: 1, value: 7, class: 'w90' });
+  await dialog('How long should orders wait?', [
+    h('p', { class: 'dim' }, 'Anything your main key signs alone waits this long before it runs. The wait is your time to spot an order you did not make and stop it with the alarm, so longer is safer. Shorter is handier if you trade often. Both keys together never wait. You can change it later.'),
+    h('p', { class: 'dim' }, '3 days: you trade often and check daily. 7 days: the usual choice. 30 days: long-term storage.'),
+    h('label', {}, 'Days (3 to 30)', days),
+  ], [CANCEL, { label: 'Next', value: true, cls: 'primary', check: () => waitOf(days.value) }]);
+  return waitOf(days.value);
+}
+
 async function createSeal(backup) {
+  const wait = await pickWait();
   const cost = await costOf('createSeal');
-  await confirmIt('Create your Seal', `Both keys sign, then your connected wallet sends it. It uses about ${mgas('createSeal')} gas (${cost}).`, 'Create my Seal');
+  await confirmIt('Create your Seal', `Orders your main key signs alone will wait ${fmtDays(wait)}. Both keys sign, then your connected wallet sends it. It uses about ${mgas('createSeal')} gas (${cost}).`, 'Create my Seal');
   backup ??= await askBackup('Creating the Seal needs your backup key too.', app.file.info.backupKeyHash);
-  const r = await busy('Both keys are signing (a few seconds), then confirm in your wallet…', () => app.wallet.createSeal(app.account, app.main, backup));
+  const r = await busy('Both keys are signing (a few seconds), then confirm in your wallet…', () => app.wallet.createSeal(app.account, app.main, backup, wait));
   log(r.existed ? `Seal ${app.seal} already existed` : `Seal ${app.seal} created`, 'ok');
   await refresh();
   return true;
@@ -555,10 +581,12 @@ function renderStatus() {
   $('seal-facts').replaceChildren(
     ...(s
       ? [
-          `Holds ${fmtEth(s.balance)} ETH · key epoch ${s.epoch} · next order number ${s.nonce}`,
+          `Holds ${fmtEth(s.balance)} ETH · orders wait ${fmtDays(s.orderDelay)} · key epoch ${s.epoch} · next order number ${s.nonce}`,
           ...(app.main
             ? [
                 ' · ',
+                h('button', { onclick: () => run('Change the wait', changeWait) }, 'Change the wait…'),
+                ' ',
                 h('button', { onclick: () => run('Send ETH', sendEth) }, 'Send ETH from the Seal…'),
                 ' ',
                 h('button', { onclick: () => run('Collect sale money', claim) }, 'Collect money from sales'),
@@ -667,12 +695,13 @@ function describe(c) {
     if ((a = tryDecode(S.SIG.setBackup))) return `Change the backup key (to key ${short(a[0][1])})`;
     if (tryDecode(S.SIG.endLockdown)) return 'Lift the lockdown';
     if (tryDecode(S.SIG.cancelRecovery)) return 'Cancel the waiting recovery';
+    if ((a = tryDecode(S.SIG.setOrderDelay))) return `Make orders wait ${fmtDays(a[0])}`;
   }
   if (c.data === '0x' || c.data?.length === 2) return `Send ${fmtEth(value)} ETH to ${addr(c.target)}`;
   return `Call ${addr(c.target)} with ${(c.data.length - 2) / 2} bytes of data${value ? `, sending ${fmtEth(value)} ETH` : ''} (not an action this wallet makes)`;
 }
 
-/** The Seal does `calls`: through the box (main key, 3 days) or at once with both keys. */
+/** The Seal does `calls`: through the box (main key, the Seal's wait) or at once with both keys. */
 async function act(what, calls) {
   if (!app.main) throw new Error('Open your main key first.');
   const s = app.state;
@@ -683,7 +712,7 @@ async function act(what, calls) {
       ? h('p', { class: 'notice' }, s.locked
         ? 'The Seal is locked down, so only both keys together can act.'
         : "Your main key's verifier is not trusted, so only both keys together can act.")
-      : h('p', { class: 'dim' }, `Through the box: your main key signs now, and anyone (you, or a helper) can run it 3 days later. That wait is your time to stop a thief with the alarm. Uses about ${mgas('queue')} gas to queue.`),
+      : h('p', { class: 'dim' }, `Through the box: your main key signs now, and anyone (you, or a helper) can run it ${fmtDays(s.orderDelay)} later. That wait is your time to stop a thief with the alarm. Uses about ${mgas('queue')} gas to queue.`),
     h('p', { class: 'dim' }, `Both keys: runs at once, but needs your backup code. Uses about ${mgas('executeWithBoth')} gas.`),
   ];
   const route = await dialog('How should your Seal do this?', body, [
@@ -728,11 +757,23 @@ async function sendBoy(id) {
   return act(`Send Boy #${id} to ${addr(to)}${isSeal ? ' (a Seal: it stays sealed)' : ' (a plain wallet: unsealed)'}`, [app.wallet.transferCall(app.seal, to, id)]);
 }
 
+/** Change how long main-key orders wait. */
+async function changeWait() {
+  const cur = app.state.orderDelay;
+  const days = h('input', { type: 'number', min: 3, max: 30, step: 1, value: Math.min(30, Math.max(3, Math.round(Number(cur) / 86400))), class: 'w90' });
+  await dialog('Change how long orders wait', [
+    h('p', { class: 'dim' }, `Now: ${fmtDays(cur)}. Through the box, the change itself waits ${fmtDays(cur)} first, so nobody with your main key can shorten it quietly. With both keys it changes at once. Orders already waiting keep their time.`),
+    h('label', {}, 'Days (3 to 30)', days),
+  ], [CANCEL, { label: 'Next', value: true, cls: 'primary', check: () => waitOf(days.value) }]);
+  const w = waitOf(days.value);
+  return act(`Make orders wait ${fmtDays(w)}`, [{ target: app.seal, value: 0n, data: S.call.setOrderDelay(w) }]);
+}
+
 async function listBoy(id) {
   const price = h('input', { class: 'w110', placeholder: '0.1' });
   const days = h('input', { type: 'number', min: 1, max: 365, value: 14, class: 'w90' });
   await dialog(`Sell Boy #${id}`, [
-    h('p', { class: 'dim' }, 'A fixed-price listing in the Boys contract itself. The buyer pays exactly this; the money comes to your Seal. The listing ends if the Boy moves, at the end date, if you end it, or if your Seal changes a key or sounds the alarm. A listing made before the reveal ends for good once the reveal is scheduled. Through the box it starts in 3 days, so leave room in the end date.'),
+    h('p', { class: 'dim' }, `A fixed-price listing in the Boys contract itself. The buyer pays exactly this; the money comes to your Seal. The listing ends if the Boy moves, at the end date, if you end it, or if your Seal changes a key or sounds the alarm. A listing made before the reveal ends for good once the reveal is scheduled. Through the box it starts after your wait (${fmtDays(app.state.orderDelay)}), so leave room in the end date.`),
     h('div', { class: 'row' }, h('label', {}, 'Price (ETH)', price), h('label', {}, 'Days it stays up', days)),
   ], [CANCEL, { label: 'Next', value: true, cls: 'primary', check: () => { if (parseEth(price.value) === 0n) throw new Error('The price must be more than 0.'); } }]);
   const expiry = (await app.chain.now()) + BigInt(Math.max(1, Number(days.value))) * 86400n;

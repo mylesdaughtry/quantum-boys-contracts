@@ -21,6 +21,17 @@ import {PQVerify} from "./PQVerify.sol";
 ///         and freezes it, at once and for good. A frozen verifier authorizes nothing; a Seal on it
 ///         gets out with its backup key or with both keys together. Freezing can't move anything.
 ///
+///         What a canary can't catch (outside audit 1, OA-1; the owner's decision, 2026-12-07). A
+///         canary key is uniformly random and has never signed anything, so only a forgery made
+///         from nothing can be shown on one. A break that needs a real key or a real signature to
+///         start from (a message the verifier doesn't fully bind, secrets one real signature
+///         reveals being reused, recovering a Falcon key from its structure) works on holders'
+///         keys but can't be shown here, so it freezes nothing. Against those the defence is each
+///         Seal's own: a main-key order waits the wait its holder chose (3 to 30 days), in public,
+///         and the backup key, on the other algorithm, can sound the alarm; a watcher holding the
+///         holder's pre-signed alarm can do that for them. Nobody was given the power to freeze
+///         without a canary proof: there is no council and no witness key.
+///
 ///         Bounties. Anyone can add ETH to a verifier's bounty. Whoever freezes it gets that
 ///         verifier's bounty. A proof is committed first and revealed at least PROOF_DELAY blocks
 ///         later. Someone who copies it from the mempool must commit it under their own name and

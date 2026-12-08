@@ -81,11 +81,11 @@ contract SlhDsaEndToEndTest is Base {
         Seal.Key memory main = _key(address(falcon), falconPk);
         bytes memory backupPk = _pk(backupName);
         Seal.Key memory backup = _key(address(real), backupPk);
-        bytes32 d = factory2.createDigest(main, backup);
+        bytes32 d = factory2.createDigest(main, backup, WAIT);
         return Seal(
             payable(
                 factory2.createSeal(
-                    main, falconPk, _sign(address(falcon), falconPk, d), backup, backupPk, _slhSig(sigName, backupName, d)
+                    main, falconPk, _sign(address(falcon), falconPk, d), backup, backupPk, _slhSig(sigName, backupName, d), WAIT
                 )
             )
         );
@@ -104,25 +104,25 @@ contract SlhDsaEndToEndTest is Base {
         bytes memory alicePkReal = _pk("alice");
         Seal.Key memory main = _key(address(falcon), alicePk);
         Seal.Key memory backup = _key(address(real), alicePkReal);
-        bytes32 d = factory2.createDigest(main, backup);
+        bytes32 d = factory2.createDigest(main, backup, WAIT);
         bytes memory mainSig = _sign(address(falcon), alicePk, d);
         bytes memory backupSig = _slhSig("createAlice", "alice", d);
 
         // a real signature by the right key, over another digest, is refused
         if (!record) {
             bytes memory wrong = _slhSig("createTreasury", "treasury", factory2.createDigest(
-                _key(address(falcon), "treasury falcon key"), _key(address(real), _pk("treasury"))
+                _key(address(falcon), "treasury falcon key"), _key(address(real), _pk("treasury")), WAIT
             ));
             vm.expectRevert(SealFactory.BadSignature.selector);
-            factory2.createSeal(main, alicePk, mainSig, backup, alicePkReal, wrong);
+            factory2.createSeal(main, alicePk, mainSig, backup, alicePkReal, wrong, WAIT);
             vm.expectRevert(SealFactory.BadKey.selector); // and another public key doesn't match the key hash
-            factory2.createSeal(main, alicePk, mainSig, backup, _pk("treasury"), wrong);
+            factory2.createSeal(main, alicePk, mainSig, backup, _pk("treasury"), wrong, WAIT);
             vm.expectRevert(SealFactory.BadSignature.selector);
-            factory2.createSeal(main, alicePk, mainSig, backup, alicePkReal, _flip(backupSig, 4000));
+            factory2.createSeal(main, alicePk, mainSig, backup, alicePkReal, _flip(backupSig, 4000), WAIT);
         }
 
         vm.startSnapshotGas("createSeal, mock Falcon + real SLH-DSA");
-        Seal seal = Seal(payable(factory2.createSeal(main, alicePk, mainSig, backup, alicePkReal, backupSig)));
+        Seal seal = Seal(payable(factory2.createSeal(main, alicePk, mainSig, backup, alicePkReal, backupSig, WAIT)));
         uint256 createGas = vm.stopSnapshotGas();
         _gas("createSeal gas, mock Falcon + real SLH-DSA check", createGas);
         assertTrue(factory2.isSeal(address(seal)));

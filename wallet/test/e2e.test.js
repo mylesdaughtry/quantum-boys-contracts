@@ -103,6 +103,7 @@ test('create a Seal', async () => {
   assert.deepEqual(s.backup, st.backup.key);
   assert.equal(s.epoch, 0n);
   assert.equal(s.isProtected, true);
+  assert.equal(s.orderDelay, S.DEFAULT_ORDER_DELAY, 'a new Seal waits a week unless its holder picks otherwise');
   assert.equal((await wallet.createSeal(HOLDER, st.main, st.backup)).existed, true);
   console.log(`  createSeal gas: ${BigInt(r.receipt.gasUsed)}`);
 });
@@ -140,15 +141,15 @@ test('Boys minted into the Seal arrive sealed; a Boy from a plain wallet can be 
   assert.deepEqual(await wallet.boysOf(st.seal), [1, 2, 3, 4]);
 });
 
-test('an order waits 3 days in the box, then anyone can run it', async () => {
+test('an order waits the Seal\'s wait (a week by default) in the box, then anyone can run it', async () => {
   let seen = null;
   const q = await wallet.queue(HOLDER, st.seal, st.main, [wallet.transferCall(st.seal, BUYER, 1)], undefined, { beforeSend: (o) => (seen = o) });
   assert.equal(seen.order, q.order); // remembered before it was sent
   assert.equal(q.terms.relayer, HOLDER); // only the account that queued it may send it
   const now = await chain.now();
-  assert.ok(q.readyAt > now + S.ORDER_DELAY - 60n && q.readyAt <= now + S.ORDER_DELAY);
+  assert.ok(q.readyAt > now + S.DEFAULT_ORDER_DELAY - 60n && q.readyAt <= now + S.DEFAULT_ORDER_DELAY);
   console.log(`  queue gas: ${BigInt(q.receipt.gasUsed)}`);
-  await assert.rejects(wallet.run(WATCHTOWER, q), /3-day wait/);
+  await assert.rejects(wallet.run(WATCHTOWER, q), /still in its wait/);
 
   const listed = await wallet.orders(st.seal);
   assert.equal(listed.length, 1);
@@ -159,7 +160,7 @@ test('an order waits 3 days in the box, then anyone can run it', async () => {
   assert.equal(listed.problems.length, 0);
   assert.deepEqual(listed[0].calls, q.calls.map((c) => ({ ...c, target: c.target.toLowerCase() })));
 
-  await warp(S.ORDER_DELAY);
+  await warp(S.DEFAULT_ORDER_DELAY);
   await wallet.run(WATCHTOWER, listed[0]); // rebuilt from the chain, run by someone else
   assert.equal(await chain.read(st.boys, 'ownerOf', [1]), BUYER);
   assert.equal(await chain.read(st.boys, 'isSealed', [1]), false);
@@ -170,9 +171,21 @@ test('the main key tears up a waiting order', async () => {
   const q = await wallet.queue(HOLDER, st.seal, st.main, [wallet.transferCall(st.seal, BUYER, 2)]);
   await wallet.cancelOrder(HOLDER, st.seal, st.main, q.order);
   assert.equal((await chain.read(st.seal, 'orders', [q.order]))[0], 0n);
-  await warp(S.ORDER_DELAY);
+  await warp(S.DEFAULT_ORDER_DELAY);
   await assert.rejects(wallet.run(HOLDER, q), /no such order/);
   assert.equal(await chain.read(st.boys, 'ownerOf', [2]), st.seal);
+});
+
+test('both keys change the wait at once; new orders wait the new time', async () => {
+  await wallet.executeWithBoth(HOLDER, st.seal, st.main, st.backup, [{ target: st.seal, value: 0n, data: S.call.setOrderDelay(S.MAX_ORDER_DELAY) }]);
+  assert.equal((await wallet.state(st.seal)).orderDelay, S.MAX_ORDER_DELAY);
+  const q = await wallet.queue(HOLDER, st.seal, st.main, [wallet.transferCall(st.seal, BUYER, 2)]);
+  const now = await chain.now();
+  assert.ok(q.readyAt > now + S.MAX_ORDER_DELAY - 60n && q.readyAt <= now + S.MAX_ORDER_DELAY);
+  assert.ok(q.terms.deadline > q.readyAt, 'the terms leave room for the wait');
+  await wallet.cancelOrder(HOLDER, st.seal, st.main, q.order);
+  await wallet.executeWithBoth(HOLDER, st.seal, st.main, st.backup, [{ target: st.seal, value: 0n, data: S.call.setOrderDelay(S.DEFAULT_ORDER_DELAY) }]);
+  assert.equal((await wallet.state(st.seal)).orderDelay, S.DEFAULT_ORDER_DELAY);
 });
 
 test('both keys at once: list a Boy, and a buyer buys it', async () => {
@@ -308,10 +321,13 @@ test("every digest the wallet computes equals the contract's view", async () => 
   const backup = { verifier: wallet.slhVerifier, keyHash: rand32() };
   const seal = S.sealAddress(wallet.factory, wallet.implementation, main, backup);
   assert.equal(seal, await chain.read(wallet.factory, 'sealAddress', [kt(main), kt(backup)]));
-  assert.equal(
-    S.createDigest({ chainId: wallet.chainId, factory: wallet.factory, seal }, main, backup),
-    await chain.read(wallet.factory, 'createDigest', [kt(main), kt(backup)]),
-  );
+  for (const wait of [S.MIN_ORDER_DELAY, S.DEFAULT_ORDER_DELAY, S.MAX_ORDER_DELAY]) {
+    assert.equal(
+      S.createDigest({ chainId: wallet.chainId, factory: wallet.factory, seal }, main, backup, wait),
+      await chain.read(wallet.factory, 'createDigest', [kt(main), kt(backup), wait]),
+    );
+  }
+  await assert.rejects(chain.read(wallet.factory, 'createDigest', [kt(main), kt(backup), S.MAX_ORDER_DELAY + 1n]));
 });
 
 // ------------------------------------------------------------------ a frozen launch verifier (keep last: it can't be undone)

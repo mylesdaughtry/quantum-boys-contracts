@@ -325,7 +325,7 @@ contract QuantumBoysTest is Base {
         SameTxAbuser abuser = new SameTxAbuser();
         Seal.Call[] memory calls = _call(address(boys), 0, abi.encodeCall(IERC721.setApprovalForAll, (address(market), true)));
         Queued memory q = _queue(seal, alicePk, calls);
-        vm.warp(vm.getBlockTimestamp() + seal.ORDER_DELAY());
+        vm.warp(vm.getBlockTimestamp() + seal.orderDelay());
         vm.expectRevert();
         abuser.run(seal, q.calls, q.terms, q.nonce, market, 1);
         assertEq(boys.ownerOf(1), address(seal));
@@ -566,7 +566,7 @@ contract QuantumBoysTest is Base {
         Seal seal = _aliceSeal();
         _mint(address(seal), 1);
         Queued memory q = _queue(seal, alicePk, _call(address(boys), 0, abi.encodeCall(IERC721.transferFrom, (address(seal), alice, 1))));
-        vm.warp(vm.getBlockTimestamp() + seal.ORDER_DELAY());
+        vm.warp(vm.getBlockTimestamp() + seal.orderDelay());
         vm.expectEmit(address(boys));
         emit QuantumBoys.Unsealed(1, address(seal));
         vm.expectEmit(address(boys));

@@ -113,9 +113,9 @@ contract ReviewV2Test is Base {
         _mint(alice, 1);
         Seal.Key memory main = _key(address(slh), bytes("k1"));
         Seal.Key memory backup = _key(address(slh), bytes("k2"));
-        bytes32 d = factory.createDigest(main, backup);
+        bytes32 d = factory.createDigest(main, backup, WAIT);
         Seal seal = Seal(
-            payable(factory.createSeal(main, bytes("k1"), _sign(address(slh), bytes("k1"), d), backup, bytes("k2"), _sign(address(slh), bytes("k2"), d)))
+            payable(factory.createSeal(main, bytes("k1"), _sign(address(slh), bytes("k1"), d), backup, bytes("k2"), _sign(address(slh), bytes("k2"), d), WAIT))
         );
         vm.prank(alice);
         boys.transferFrom(alice, address(seal), 1);
@@ -159,13 +159,13 @@ contract ReviewV2Test is Base {
         Seal.Key memory backup = _key(address(slh), bpk);
         address predicted = factory.sealAddress(main, backup);
         _mint(predicted, 3);
-        bytes32 d = factory.createDigest(main, backup);
+        bytes32 d = factory.createDigest(main, backup, WAIT);
         bytes memory ms = _sign(address(falcon), pk, d);
         bytes memory bs = _sign(address(slh), bpk, d);
 
         _freeze(address(falcon));
         assertEq(factory.sealAddress(main, backup), predicted, "the address still resolves");
-        Seal seal = Seal(payable(factory.createSeal(main, pk, ms, backup, bpk, bs)));
+        Seal seal = Seal(payable(factory.createSeal(main, pk, ms, backup, bpk, bs, WAIT)));
         assertEq(address(seal), predicted);
         assertFalse(boys.isSealed(1), "on a frozen verifier it doesn't count as sealed");
 
@@ -221,7 +221,7 @@ contract ReviewV2Test is Base {
         payee.arm(market, thief, 2);
         Queued memory q2 = _queue(seal, alicePk, _call(address(payee), 0.01 ether, ""));
 
-        vm.warp(vm.getBlockTimestamp() + seal.ORDER_DELAY());
+        vm.warp(vm.getBlockTimestamp() + seal.orderDelay());
         new Bundler().run(seal, q1.calls, q1.terms, q1.nonce, q2.calls, q2.terms, q2.nonce);
         assertEq(boys.ownerOf(1), bob, "the approval worked inside its own action");
         assertFalse(payee.swept(), "and was dead in the next one");
@@ -239,7 +239,7 @@ contract ReviewV2Test is Base {
         Queued memory q1 = _queue(seal, alicePk, _call(address(boys), 0, abi.encodeCall(IERC721.approve, (address(grabber), 1))));
         // action 2 calls the grabber, which tries the transfer
         Queued memory q2 = _queue(seal, alicePk, _call(address(grabber), 0, ""));
-        vm.warp(vm.getBlockTimestamp() + seal.ORDER_DELAY());
+        vm.warp(vm.getBlockTimestamp() + seal.orderDelay());
         new Bundler().run(seal, q1.calls, q1.terms, q1.nonce, q2.calls, q2.terms, q2.nonce);
         assertFalse(grabber.grabbed());
         assertEq(boys.ownerOf(1), address(seal));
@@ -267,7 +267,7 @@ contract ReviewV2Test is Base {
 
         Queued memory qa = _queue(a, alicePk, _call(address(boys), cost, abi.encodeCall(QuantumBoys.mint, (address(a), 10))));
         Queued memory qb = _queue(b, bobPk, _call(address(boys), cost, abi.encodeCall(QuantumBoys.mint, (address(b), 10))));
-        vm.warp(vm.getBlockTimestamp() + a.ORDER_DELAY());
+        vm.warp(vm.getBlockTimestamp() + a.orderDelay());
         vm.prank(relayer, relayer);
         _run(a, qa);
         vm.prank(relayer, relayer);
@@ -281,7 +281,7 @@ contract ReviewV2Test is Base {
 
         // and each Seal's cap still holds
         Queued memory more = _queue(a, alicePk, _call(address(boys), boys.PRICE(), abi.encodeCall(QuantumBoys.mint, (address(a), 1))));
-        vm.warp(vm.getBlockTimestamp() + a.ORDER_DELAY());
+        vm.warp(vm.getBlockTimestamp() + a.orderDelay());
         assertTrue(vm.getBlockTimestamp() <= mintEnd, "still inside the mint window");
         vm.prank(relayer, relayer);
         vm.expectRevert(
