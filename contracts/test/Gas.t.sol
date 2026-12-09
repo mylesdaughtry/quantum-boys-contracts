@@ -18,18 +18,18 @@ contract GasTest is Base {
     }
 
     function test_gas_everydaySteps() public {
-        vm.warp(mintStart);
+        vm.warp(boys.publicStart()); // the public sale
         vm.deal(bob, 1 ether);
 
         vm.prank(bob, bob);
         vm.startSnapshotGas("mint 1 (to a wallet)");
-        boys.mint{value: 0.015 ether}(bob, 1);
+        boys.mint(bob, 1);
         _measure("mint 1 (to a wallet)");
 
         vm.prank(alice, alice);
-        vm.startSnapshotGas("mint 10 (to a wallet)");
-        boys.mint{value: 0.15 ether}(alice, 10);
-        _measure("mint 10 (to a wallet)");
+        vm.startSnapshotGas("mint 6 (to a wallet)");
+        boys.mint(alice, 6);
+        _measure("mint 6 (to a wallet)");
 
         Seal.Key memory main = _key(address(falcon), alicePk);
         Seal.Key memory backup = _key(address(slh), aliceBackupPk);
@@ -124,6 +124,7 @@ contract GasTest is Base {
         seal.finishRecovery(newPk, pop, "", "");
         _measure("finishRecovery (+1 Falcon check)");
 
+        vm.deal(address(boys), 1); // minting is free: withdraw only ever moves stray ETH
         vm.startSnapshotGas("withdraw");
         boys.withdraw();
         _measure("withdraw");

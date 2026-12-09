@@ -43,6 +43,7 @@ contract DeployTest is Test {
         a.planNonce = vm.getNonce(deployer);
         a.mintStart = vm.getBlockTimestamp() + 1 days;
         a.mintEnd = a.mintStart + 7 days;
+        a.allowlistRoot = keccak256("test allowlist root");
         a.allowPlaceholderArt = true;
         a.gasMultiplierPct = 130;
         a.falconPk = dryRun ? bytes("dry-run treasury falcon key") : s.falconKeyToCompact(_nistPk(1));
@@ -183,6 +184,15 @@ contract DeployTest is Test {
         vm.expectRevert(
             bytes("the art is still the stand-in, and it can never be changed after deploy: put the final art in first")
         );
+        s.deploy(a);
+    }
+
+    /// Mainnet: the allowlist must be set (a zero root would close the first two hours to all).
+    function test_refuses_noAllowlistOnMainnet() public {
+        vm.chainId(1);
+        DeployQuantumBoys.Inputs memory a = _inputs(false);
+        a.allowlistRoot = 0;
+        vm.expectRevert(bytes("ALLOWLIST_ROOT is missing: on mainnet the allowlist must be set (node script/allowlist.mjs)"));
         s.deploy(a);
     }
 
@@ -353,8 +363,8 @@ contract DeployTest is Test {
         s.deploy(a);
 
         a = _inputs(true);
-        a.mintEnd = a.mintStart;
-        vm.expectRevert(bytes("MINT_END must be after MINT_START"));
+        a.mintEnd = a.mintStart + 2 hours; // no time left for the public sale
+        vm.expectRevert(bytes("MINT_END must be over 2 hours after MINT_START (two allowlist hours, then the public sale)"));
         s.deploy(a);
 
         a = _inputs(true);
@@ -805,7 +815,8 @@ contract DeployTest is Test {
         (DeployQuantumBoys.Deployment memory d, DeployQuantumBoys.Inputs memory a) = _launch(true);
         vm.mockCall(address(d.boys), abi.encodeCall(QuantumBoys.isSealed, (1)), abi.encode(false));
         _checkWith(d, a, "trial sale: sealing");
-        vm.mockCall(address(d.boys), abi.encodeCall(QuantumBoys.withdraw, ()), ""); // the money stays put
+        vm.deal(address(d.boys), 1); // stray ETH, which withdraw must take to the treasury...
+        vm.mockCall(address(d.boys), abi.encodeCall(QuantumBoys.withdraw, ()), ""); // ...but it stays put
         _checkWith(d, a, "trial sale: the treasury did not get all of the money");
         vm.mockFunction(address(d.boys), address(new SlowCall()), abi.encodeCall(QuantumBoys.tokenURI, (1)));
         _checkWith(d, a, "trial sale: a Boy takes more than one transaction's gas to render");
@@ -821,11 +832,10 @@ contract DeployTest is Test {
 
     function test_check_freshOnlyBeforeTheSale() public {
         (DeployQuantumBoys.Deployment memory d, DeployQuantumBoys.Inputs memory a) = _launch(true);
-        vm.warp(a.mintStart);
+        vm.warp(d.boys.publicStart());
         address buyer = makeAddr("buyer");
-        vm.deal(buyer, 1 ether);
         vm.prank(buyer, buyer);
-        d.boys.mint{value: 0.015 ether}(buyer, 1);
+        d.boys.mint(buyer, 1);
         _check(d, a, "QuantumBoys already used");
         DeployQuantumBoys v = new DeployQuantumBoys();
         v.check(v.deploymentOf(d.boys), a, false); // after the sale starts: FRESH=false

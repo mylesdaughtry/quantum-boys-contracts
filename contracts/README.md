@@ -1,6 +1,6 @@
 # Quantum Boys: v2 contracts (audit fixes applied, ready for your edits, then the audit)
 
-512 Boys at 0.015 ETH. A Boy is **sealed** while it sits in a **Seal**: a wallet that only acts
+512 Boys, free to mint. A Boy is **sealed** while it sits in a **Seal**: a wallet that only acts
 on a post-quantum signature checked on Ethereum. Sealed Boys show their colour; unsealed Boys stay
 grey ("dormant").
 
@@ -13,7 +13,7 @@ v2 applies the fixes from the 86-agent review (`audit/FINDINGS.md`) with the fou
    canary proof, which anyone can make (see step 8). Nothing can move or take anything.
 3. **Verifier at launch:** ZKNox's main Falcon code (easier to audit). Holders can opt in to a
    cheaper one later.
-4. **Fair mint:** traits hidden until after the sale; 10 per wallet.
+4. **Fair mint:** traits hidden until after the sale; free to mint (gas only), in three phases from the mint start: the first hour only wallets on an allowlist (a Merkle root fixed at deploy, `allowlistMint`) mint, 1 each; the second hour, still allowlist only, up to 2 each in all (a wallet that missed the first hour mints both then); then the public sale, open to everyone, up to 6 per wallet over the whole sale (decided 2026-12-08 and 2026-12-09).
 5. **Art** (decided 2026-12-06): the user's own art, as layers that combine, stored on Ethereum.
    Dormant Boys are grey; hover or tap for the colours. Until the art arrives, stand-in layers are
    used, and the deploy script refuses them on mainnet. See `../art/README.md`.
@@ -24,8 +24,8 @@ v2 applies the fixes from the 86-agent review (`audit/FINDINGS.md`) with the fou
    keys (by hand, not by the contract: a contract that buys on its own can be gamed).
 
 **No canary ladder** (decided 2026-12-06): the sale no longer funds the canary ladder in
-`../canary` (its own project), and the launch no longer deploys it. All of the sale money goes to
-the treasury. The registry's *canary keys* (step 8 below) are a different thing and stay: they are
+`../canary` (its own project), and the launch no longer deploys it. The mint is free, so
+there is no sale money. The registry's *canary keys* (step 8 below) are a different thing and stay: they are
 how anyone proves a verifier broken.
 
 ## Files
@@ -191,13 +191,12 @@ key changes.
 
 ## Money
 
-| | Per Boy | At sellout |
-| --- | --- | --- |
-| Price | 0.015 ETH | 7.68 ETH |
-| Treasury (all of it) | 0.015 ETH | **7.68 ETH** |
+The mint is free (`PRICE` is 0, kept so older callers still read it); a mint that sends ETH is
+refused. The treasury's income is its half of the collection's fee, below.
 
 - `withdraw()` can be called by anyone and pays only the treasury, which **must be a Seal**: the
-  constructor refuses anything else.
+  constructor refuses anything else. With a free mint it only sweeps ETH that reached the contract
+  by mistake (never what sellers are owed).
 - Listing sales pay the seller 90% at once. If the seller can't take ETH, it waits for them in
   `proceedsOf` and is never part of the treasury's share.
 - The other 10% goes to the fee splitter (`royaltySplitter()`), with any royalty other markets

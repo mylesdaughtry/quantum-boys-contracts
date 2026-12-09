@@ -8,13 +8,14 @@ import {IERC721} from "@openzeppelin/contracts/token/ERC721/IERC721.sol";
 import {ERC721Utils} from "@openzeppelin/contracts/token/ERC721/utils/ERC721Utils.sol";
 import {IERC2981} from "@openzeppelin/contracts/interfaces/IERC2981.sol";
 import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
+import {MerkleProof} from "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 import {SealFactory} from "./seal/SealFactory.sol";
 import {Seal} from "./seal/Seal.sol";
 import {IQuantumBoysRenderer} from "./interfaces/IQuantumBoysRenderer.sol";
 import {RoyaltySplitter} from "./RoyaltySplitter.sol";
 
 /// @title  Quantum Boys
-/// @notice 512 Boys at 0.015 ETH. A Boy is sealed while it sits in a Seal (a wallet that only acts
+/// @notice 512 Boys, free to mint (gas only). A Boy is sealed while it sits in a Seal (a wallet that only acts
 ///         on a post-quantum signature) whose main verifier is trusted. Sealed Boys show their
 ///         colours; unsealed Boys stay grey and dormant.
 ///
@@ -28,10 +29,18 @@ import {RoyaltySplitter} from "./RoyaltySplitter.sol";
 ///
 ///         Sale: the art's 512 combinations are fixed and public before the sale; which Boy gets
 ///         which stays hidden until the sale is over, then comes from a block hash nobody knows at
-///         mint time. Each wallet (the account that sends the transaction) mints at most 10.
+///         mint time.
 ///
-///         Money: all of the sale money goes to the treasury, which must be a Seal. Anyone can
-///         send it there (withdraw); it can go nowhere else. A listed Boy's price goes to its
+///         Phases, from mintStart: the first hour only wallets on the allowlist mint, 1 each; the
+///         second hour (the allowlist overflow) up to 2 each in all, so a wallet that missed the
+///         first hour can mint its 2 then; then the public sale, open to
+///         everyone, until MAX_PER_WALLET (6) per wallet over the whole sale. A wallet is the
+///         account that sends the transaction (or a Seal minting as its own signed action). The
+///         allowlist is a Merkle root fixed at deploy; zero means nobody is on it.
+///
+///         Money: minting is free. ETH that reaches this contract other than as a seller's
+///         proceeds goes to the treasury, which must be a Seal. Anyone can send it there
+///         (withdraw); it can go nowhere else. A listed Boy's price goes to its
 ///         seller, less the collection's fee (FEE_PERCENT, 10%), which goes to the fee splitter:
 ///         half to the treasury, half to the artist. The seller is paid (or their part set aside
 ///         for them) before any code of the buyer's runs, and the four functions that move money
@@ -41,8 +50,16 @@ import {RoyaltySplitter} from "./RoyaltySplitter.sol";
 ///         There is no owner. The sale settings, renderer, treasury and artist are fixed at deploy.
 contract QuantumBoys is ERC721, IERC4906, IERC2981 {
     uint256 public constant MAX_SUPPLY = 512;
-    uint256 public constant PRICE = 0.015 ether;
-    uint256 public constant MAX_PER_WALLET = 10;
+    /// Free: kept (as 0) so the price can still be read as before.
+    uint256 public constant PRICE = 0;
+    /// Per wallet over the whole sale.
+    uint256 public constant MAX_PER_WALLET = 6;
+    /// The allowlist hour, then the overflow hour, then the public sale.
+    uint256 public constant ALLOWLIST_TIME = 1 hours;
+    uint256 public constant OVERFLOW_TIME = 1 hours;
+    /// Per allowlisted wallet: in the first hour, and in all by the end of the overflow hour.
+    uint256 public constant FIRST_HOUR_CAP = 1;
+    uint256 public constant ALLOWLIST_CAP = 2;
     /// Blocks between scheduling and the reveal block, about 14 minutes. Ethereum names the
     /// proposers of the next 64 slots in advance; 70 is past that, so whoever schedules the reveal
     /// can't pick who makes the reveal block. Whoever builds that block can still steer the result
@@ -73,6 +90,9 @@ contract QuantumBoys is ERC721, IERC4906, IERC2981 {
     RoyaltySplitter public immutable royaltySplitter;
     uint256 public immutable mintStart;
     uint256 public immutable mintEnd;
+    /// Root of the allowlist: a Merkle tree of keccak256(bytes.concat(keccak256(abi.encode(wallet)))),
+    /// the OpenZeppelin standard leaf. Zero: nobody is on the allowlist.
+    bytes32 public immutable allowlistRoot;
 
     uint256 public totalMinted;
     uint256 public proceedsOwed; // sum of proceedsOf
@@ -99,6 +119,8 @@ contract QuantumBoys is ERC721, IERC4906, IERC2981 {
     error SaleOver();
     error BadQuantity();
     error WalletLimit();
+    error AllowlistOnly();
+    error NotOnAllowlist();
     error SoldOut();
     error WrongPayment();
     error BadRecipient();
@@ -135,10 +157,12 @@ contract QuantumBoys is ERC721, IERC4906, IERC2981 {
         address payable treasury_,
         address payable artist_,
         uint256 mintStart_,
-        uint256 mintEnd_
+        uint256 mintEnd_,
+        bytes32 allowlistRoot_
     ) ERC721("Quantum Boys", "QBOY") {
         if (address(sealFactory_).code.length == 0 || address(renderer_).code.length == 0) revert BadSetup();
-        if (mintEnd_ <= mintStart_) revert BadSetup();
+        // The public sale must have some time of its own after the two allowlist hours.
+        if (mintEnd_ <= mintStart_ + ALLOWLIST_TIME + OVERFLOW_TIME) revert BadSetup();
         if (!sealFactory_.isSeal(treasury_)) revert TreasuryNotASeal();
         if (artist_ == address(0)) revert BadSetup();
         if (artist_.code.length != 0 && !sealFactory_.isSeal(artist_)) revert ArtistNotASeal();
@@ -148,21 +172,62 @@ contract QuantumBoys is ERC721, IERC4906, IERC2981 {
         royaltySplitter = new RoyaltySplitter(treasury_, artist_);
         mintStart = mintStart_;
         mintEnd = mintEnd_;
+        allowlistRoot = allowlistRoot_;
     }
 
     // ------------------------------------------------------------------ sale
 
-    /// @notice Mint `quantity` Boys to `to`. Minting straight into a Seal mints them sealed.
-    ///         At most MAX_PER_WALLET per transaction sender, over the whole sale.
+    /// @notice The public sale: mint `quantity` Boys to `to`, from the end of the two allowlist
+    ///         hours. Minting straight into a Seal mints them sealed. At most MAX_PER_WALLET per
+    ///         wallet, over the whole sale.
     function mint(address to, uint256 quantity) external payable moneyLock {
         if (block.timestamp < mintStart) revert NotStarted();
+        if (block.timestamp < publicStart()) revert AllowlistOnly();
+        _mintFor(_wallet(), to, quantity);
+    }
+
+    /// @notice For a wallet on the allowlist: from mintStart, with `proof` its Merkle proof. 1 in
+    ///         the first hour, up to 2 in all by the end of the second; in the public sale it
+    ///         works like mint.
+    function allowlistMint(address to, uint256 quantity, bytes32[] calldata proof) external payable moneyLock {
+        if (block.timestamp < mintStart) revert NotStarted();
+        address wallet = _wallet();
+        if (!onAllowlist(wallet, proof)) revert NotOnAllowlist();
+        _mintFor(wallet, to, quantity);
+    }
+
+    /// @notice When the public sale opens: after the allowlist hour and the overflow hour.
+    function publicStart() public view returns (uint256) {
+        return mintStart + ALLOWLIST_TIME + OVERFLOW_TIME;
+    }
+
+    /// @notice How many Boys `wallet` may have minted in all, counting what it can mint now: in
+    ///         the first hour 1; in the second 2 (allowlist only, see allowlistMint); then
+    ///         MAX_PER_WALLET. 0 outside the sale.
+    function capFor(address) public view returns (uint256) {
+        if (block.timestamp < mintStart || block.timestamp >= mintEnd) return 0;
+        if (block.timestamp < mintStart + ALLOWLIST_TIME) return FIRST_HOUR_CAP;
+        if (block.timestamp < publicStart()) return ALLOWLIST_CAP;
+        return MAX_PER_WALLET;
+    }
+
+    /// @notice Whether `wallet` is on the allowlist, given its Merkle proof.
+    function onAllowlist(address wallet, bytes32[] calldata proof) public view returns (bool) {
+        if (allowlistRoot == 0) return false;
+        return MerkleProof.verifyCalldata(proof, allowlistRoot, keccak256(bytes.concat(keccak256(abi.encode(wallet)))));
+    }
+
+    /// Per wallet: the account that sent the transaction, or a Seal minting as one of its own
+    /// signed actions, so Seals served by one relayer don't share the relayer's cap.
+    function _wallet() internal view returns (address) {
+        return sealFactory.isSeal(msg.sender) ? msg.sender : tx.origin;
+    }
+
+    function _mintFor(address wallet, address to, uint256 quantity) internal {
         if (block.timestamp >= mintEnd) revert SaleOver();
         if (quantity == 0) revert BadQuantity();
-        // Per wallet: the account that sent the transaction, or a Seal minting as one of its own
-        // signed actions, so Seals served by one relayer don't share the relayer's cap.
-        address wallet = sealFactory.isSeal(msg.sender) ? msg.sender : tx.origin;
         uint256 minted = mintedBy[wallet] + quantity;
-        if (minted > MAX_PER_WALLET) revert WalletLimit();
+        if (minted > capFor(wallet)) revert WalletLimit();
         uint256 first = totalMinted + 1;
         uint256 last = first + quantity - 1;
         if (last > MAX_SUPPLY) revert SoldOut();

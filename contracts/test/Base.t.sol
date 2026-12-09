@@ -51,6 +51,8 @@ abstract contract Base is Test {
 
     uint256 mintStart;
     uint256 mintEnd;
+    /// The test allowlist: alice and bob (see _allowProof).
+    bytes32 allowlistRoot;
 
     function setUp() public virtual {
         vm.warp(1_800_000_000);
@@ -75,7 +77,8 @@ abstract contract Base is Test {
         mintStart = vm.getBlockTimestamp() + 1 days;
         mintEnd = mintStart + 7 days;
         artist = payable(factory.sealAddress(_key(address(falcon), ARTIST_PK), _key(address(slh), ARTIST_BACKUP_PK)));
-        boys = new QuantumBoys(factory, renderer, payable(address(treasury)), artist, mintStart, mintEnd);
+        allowlistRoot = _hashPair(_leaf(alice), _leaf(bob));
+        boys = new QuantumBoys(factory, renderer, payable(address(treasury)), artist, mintStart, mintEnd, allowlistRoot);
 
         vm.deal(alice, 100 ether);
         vm.deal(bob, 100 ether);
@@ -260,8 +263,24 @@ abstract contract Base is Test {
         _mintFrom(alice, to, quantity);
     }
 
+    /// An allowlist leaf, as QuantumBoys checks it (the OpenZeppelin standard: hashed twice).
+    function _leaf(address wallet) internal pure returns (bytes32) {
+        return keccak256(bytes.concat(keccak256(abi.encode(wallet))));
+    }
+
+    function _hashPair(bytes32 a, bytes32 b) internal pure returns (bytes32) {
+        return a < b ? keccak256(abi.encode(a, b)) : keccak256(abi.encode(b, a));
+    }
+
+    /// The Merkle proof for alice or bob on the test allowlist.
+    function _allowProof(address wallet) internal view returns (bytes32[] memory proof) {
+        proof = new bytes32[](1);
+        proof[0] = wallet == alice ? _leaf(bob) : _leaf(alice);
+    }
+
+    /// Public-sale mint: moves time to the public sale first if it hasn't opened yet.
     function _mintFrom(address wallet, address to, uint256 quantity) internal {
-        if (vm.getBlockTimestamp() < mintStart) vm.warp(mintStart);
+        if (vm.getBlockTimestamp() < boys.publicStart()) vm.warp(boys.publicStart());
         uint256 cost = boys.PRICE() * quantity;
         if (wallet.balance < cost) vm.deal(wallet, cost);
         vm.prank(wallet, wallet);
@@ -273,7 +292,8 @@ abstract contract Base is Test {
         while (boys.totalMinted() < boys.MAX_SUPPLY()) {
             address wallet = address(uint160(0xB0B0_0000 + i++));
             uint256 left = boys.MAX_SUPPLY() - boys.totalMinted();
-            _mintFrom(wallet, wallet, left > 10 ? 10 : left);
+            uint256 cap = boys.MAX_PER_WALLET();
+            _mintFrom(wallet, wallet, left > cap ? cap : left);
         }
     }
 

@@ -52,7 +52,7 @@ contract FeeTest is Base {
     function setUp() public override {
         super.setUp();
         splitter = boys.royaltySplitter();
-        vm.warp(mintStart);
+        vm.warp(boys.publicStart()); // the public sale
     }
 
     function _listed(address seller, uint256 price) internal returns (uint256 id) {
@@ -126,13 +126,13 @@ contract FeeTest is Base {
     }
 
     /// The mint money and the fee stay apart: withdraw sends the treasury only the mint money.
-    function test_fee_withdrawSendsOnlyTheMintMoney() public {
-        uint256 id = _listed(alice, 1 ether); // 1 Boy minted: 0.015 ETH of mint money
+    /// The fee goes to the splitter, never through withdraw; a free mint leaves nothing to withdraw.
+    function test_fee_neverReachesWithdraw() public {
+        uint256 id = _listed(alice, 1 ether);
         vm.prank(bob);
         boys.buy{value: 1 ether}(id, bob);
-        uint256 t0 = address(treasury).balance;
+        vm.expectRevert(QuantumBoys.NothingToWithdraw.selector);
         boys.withdraw();
-        assertEq(address(treasury).balance - t0, 0.015 ether);
         assertEq(address(splitter).balance, 0.1 ether);
     }
 

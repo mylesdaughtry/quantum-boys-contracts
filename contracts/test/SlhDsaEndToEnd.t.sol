@@ -51,7 +51,7 @@ contract SlhDsaEndToEndTest is Base {
         factory2 = new SealFactory(registry2);
 
         treasury2 = _createSeal("treasury falcon key", "treasury", "createTreasury");
-        boys2 = new QuantumBoys(factory2, renderer, payable(address(treasury2)), artist, mintStart, mintEnd);
+        boys2 = new QuantumBoys(factory2, renderer, payable(address(treasury2)), artist, mintStart, mintEnd, allowlistRoot);
     }
 
     // ------------------------------------------------------------ fixture
@@ -128,9 +128,9 @@ contract SlhDsaEndToEndTest is Base {
         assertTrue(factory2.isSeal(address(seal)));
 
         // Boys minted straight into the Seal are sealed
-        vm.warp(mintStart);
+        vm.warp(boys.publicStart()); // the public sale
         vm.prank(bob, bob);
-        boys2.mint{value: 0.03 ether}(address(seal), 2);
+        boys2.mint(address(seal), 2);
         assertTrue(boys2.isSealed(1));
         assertTrue(boys2.isSealed(2));
 

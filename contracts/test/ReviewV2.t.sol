@@ -276,25 +276,25 @@ contract ReviewV2Test is Base {
         Seal b = _sealFor(bobPk, bytes("bob backup"));
         vm.deal(address(a), 1 ether);
         vm.deal(address(b), 1 ether);
-        vm.warp(mintStart);
-        uint256 cost = boys.PRICE() * 10;
+        vm.warp(boys.publicStart()); // the public sale
+        uint256 cap = boys.MAX_PER_WALLET();
 
-        Queued memory qa = _queue(a, alicePk, _call(address(boys), cost, abi.encodeCall(QuantumBoys.mint, (address(a), 10))));
-        Queued memory qb = _queue(b, bobPk, _call(address(boys), cost, abi.encodeCall(QuantumBoys.mint, (address(b), 10))));
+        Queued memory qa = _queue(a, alicePk, _call(address(boys), 0, abi.encodeCall(QuantumBoys.mint, (address(a), cap))));
+        Queued memory qb = _queue(b, bobPk, _call(address(boys), 0, abi.encodeCall(QuantumBoys.mint, (address(b), cap))));
         vm.warp(vm.getBlockTimestamp() + a.orderDelay());
         vm.prank(relayer, relayer);
         _run(a, qa);
         vm.prank(relayer, relayer);
         _run(b, qb);
 
-        assertEq(boys.balanceOf(address(a)), 10);
-        assertEq(boys.balanceOf(address(b)), 10);
-        assertEq(boys.mintedBy(address(a)), 10);
-        assertEq(boys.mintedBy(address(b)), 10);
+        assertEq(boys.balanceOf(address(a)), cap);
+        assertEq(boys.balanceOf(address(b)), cap);
+        assertEq(boys.mintedBy(address(a)), cap);
+        assertEq(boys.mintedBy(address(b)), cap);
         assertEq(boys.mintedBy(relayer), 0, "the relayer's own cap is untouched");
 
         // and each Seal's cap still holds
-        Queued memory more = _queue(a, alicePk, _call(address(boys), boys.PRICE(), abi.encodeCall(QuantumBoys.mint, (address(a), 1))));
+        Queued memory more = _queue(a, alicePk, _call(address(boys), 0, abi.encodeCall(QuantumBoys.mint, (address(a), 1))));
         vm.warp(vm.getBlockTimestamp() + a.orderDelay());
         assertTrue(vm.getBlockTimestamp() <= mintEnd, "still inside the mint window");
         vm.prank(relayer, relayer);

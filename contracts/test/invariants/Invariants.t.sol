@@ -138,7 +138,7 @@ contract Handler is Test {
     function mint(uint256 walletSeed, uint256 toSeed, uint256 qty) external {
         if (block.timestamp >= boys.mintEnd()) return;
         address w = wallets[walletSeed % wallets.length];
-        qty = bound(qty, 1, 10);
+        qty = bound(qty, 1, 7); // up to one past the cap of 6
         address to = toSeed % 2 == 0 ? w : address(seals[toSeed % seals.length]);
         uint256 cost = boys.PRICE() * qty;
         vm.deal(w, cost);
@@ -351,7 +351,7 @@ abstract contract InvariantsBase is Base {
             sealBackupPks.push(abi.encodePacked("holder backup ", vm.toString(i)));
             sealList.push(_sealFor(sealPks[i], sealBackupPks[i]));
         }
-        vm.warp(mintStart);
+        vm.warp(boys.publicStart()); // the public sale
         handler = _newHandler();
     }
 

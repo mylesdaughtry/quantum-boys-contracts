@@ -74,6 +74,9 @@ contract DryRunFalcon is IPQVerifier {
 ///    EXPECTED_CHAIN_ID    the chain you mean (1 = Ethereum mainnet)
 ///    PLAN_NONCE           run() only: the nonce plan() printed
 ///    MINT_START, MINT_END run() and verifyDeployment(): unix seconds
+///    ALLOWLIST_ROOT     run() and verifyDeployment(): the allowlist's Merkle root, as printed by
+///                       `node script/allowlist.mjs <addresses.txt>`. Required on mainnet; elsewhere
+///                       it may be left out (zero: nobody on the allowlist)
 ///    TREASURY_FALCON_PK   file: the treasury's Falcon-512 public key (897-byte standard form)
 ///    TREASURY_SLH_PK      file: the treasury's SLH-DSA-SHA2-128s public key (32 raw bytes)
 ///    TREASURY_FALCON_SIG  run() only. File: Falcon signature of sign-this.bin (standard detached)
@@ -113,6 +116,7 @@ contract DeployQuantumBoys is Script {
         uint256 planNonce;
         uint256 mintStart;
         uint256 mintEnd;
+        bytes32 allowlistRoot;
         bool allowPlaceholderArt;
         uint256 gasMultiplierPct;
         bytes falconPk; // treasury main key, compact form (1,024 bytes)
@@ -243,6 +247,7 @@ contract DeployQuantumBoys is Script {
         inp.planNonce = forRun ? vm.envUint("PLAN_NONCE") : vm.envOr("PLAN_NONCE", uint256(vm.getNonce(inp.deployer)));
         inp.mintStart = vm.envOr("MINT_START", uint256(0));
         inp.mintEnd = vm.envOr("MINT_END", uint256(0));
+        inp.allowlistRoot = vm.envOr("ALLOWLIST_ROOT", bytes32(0));
         inp.allowPlaceholderArt = vm.envOr("ALLOW_PLACEHOLDER_ART", false);
         inp.art = vm.readFileBinary(vm.envOr("ART_FILE", ART_FILE));
         inp.expectedArtSha256 = vm.envOr("EXPECTED_ART_SHA256", bytes32(0));
@@ -405,7 +410,7 @@ contract DeployQuantumBoys is Script {
                 inp,
                 abi.encodePacked(
                     type(QuantumBoys).creationCode,
-                    abi.encode(d.factory, d.renderer, p.treasury, p.artist, inp.mintStart, inp.mintEnd)
+                    abi.encode(d.factory, d.renderer, p.treasury, p.artist, inp.mintStart, inp.mintEnd, inp.allowlistRoot)
                 ),
                 "QuantumBoys"
             )
@@ -435,7 +440,8 @@ contract DeployQuantumBoys is Script {
         uint256 t = vm.getBlockTimestamp();
         require(inp.mintStart > t, "MINT_START must be in the future (unix seconds)");
         require(inp.mintStart < t + 366 days, "MINT_START is over a year away: seconds, not milliseconds?");
-        require(inp.mintEnd > inp.mintStart, "MINT_END must be after MINT_START");
+        require(inp.mintEnd > inp.mintStart + 2 hours, "MINT_END must be over 2 hours after MINT_START (two allowlist hours, then the public sale)");
+        if (block.chainid == 1) require(inp.allowlistRoot != 0, "ALLOWLIST_ROOT is missing: on mainnet the allowlist must be set (node script/allowlist.mjs)");
         require(inp.mintEnd <= inp.mintStart + 366 days, "MINT_END is over a year after MINT_START");
     }
 
@@ -612,6 +618,7 @@ contract DeployQuantumBoys is Script {
             "QuantumBoys wiring"
         );
         require(d.boys.mintStart() == inp.mintStart && d.boys.mintEnd() == inp.mintEnd, "QuantumBoys mint dates");
+        require(d.boys.allowlistRoot() == inp.allowlistRoot, "QuantumBoys allowlist root");
 
         // 8. The fee: half to the treasury, half to the artist's Seal (the one on the artist's keys).
         address artistSeal = d.factory.sealAddress(
@@ -648,7 +655,7 @@ contract DeployQuantumBoys is Script {
         uint256 snap = vm.snapshotState();
         address buyer = address(uint160(uint256(keccak256("Quantum Boys deploy check: buyer"))));
         vm.deal(buyer, 1 ether);
-        if (vm.getBlockTimestamp() < d.boys.mintStart()) vm.warp(d.boys.mintStart());
+        if (vm.getBlockTimestamp() < d.boys.publicStart()) vm.warp(d.boys.publicStart());
         uint256 t0 = address(d.treasury).balance;
         uint256 extra = address(d.boys).balance - d.boys.proceedsOwed(); // ETH someone sent it, if any
         uint256 price = d.boys.PRICE();
@@ -657,7 +664,7 @@ contract DeployQuantumBoys is Script {
         vm.prank(buyer, buyer);
         d.boys.mint{value: price}(buyer, 1);
         require(d.boys.isSealed(1) && !d.boys.isSealed(2), "trial sale: sealing");
-        d.boys.withdraw();
+        if (address(d.boys).balance > d.boys.proceedsOwed()) d.boys.withdraw(); // minting is free
         require(
             address(d.treasury).balance - t0 == extra + 2 * price, "trial sale: the treasury did not get all of the money"
         );

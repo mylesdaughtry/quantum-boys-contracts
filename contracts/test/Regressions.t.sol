@@ -127,10 +127,10 @@ contract RegressionsTest is Base {
 
     /// FINDINGS #17 (traits-choosable-by-any-minter): a minting contract sees nothing to grind on.
     function test_traitsHiddenAtMintTime() public {
-        vm.warp(mintStart);
+        vm.warp(boys.publicStart()); // the public sale
         TraitPeeker p = new TraitPeeker();
         vm.prank(alice, alice);
-        p.mintAndPeek{value: 0.015 ether}(boys);
+        p.mintAndPeek(boys);
         assertEq(p.seen(), bytes32(0));
     }
 

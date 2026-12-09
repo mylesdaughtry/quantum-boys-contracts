@@ -67,7 +67,7 @@ contract SameTxAbuser {
 contract BulkMinter {
     function mintMany(QuantumBoys boys, uint256 rounds) external payable {
         for (uint256 i; i < rounds; ++i) {
-            boys.mint{value: boys.PRICE() * 10}(address(uint160(0xA000 + i)), 10);
+            boys.mint(address(uint160(0xA000 + i)), boys.MAX_PER_WALLET());
         }
     }
 }
@@ -104,8 +104,8 @@ contract QuantumBoysTest is Base {
 
     function test_constants() public view {
         assertEq(boys.MAX_SUPPLY(), 512);
-        assertEq(boys.PRICE(), 0.015 ether);
-        assertEq(boys.MAX_PER_WALLET(), 10);
+        assertEq(boys.PRICE(), 0, "free to mint");
+        assertEq(boys.MAX_PER_WALLET(), 6);
         assertEq(boys.treasury(), address(treasury));
     }
 
@@ -113,26 +113,26 @@ contract QuantumBoysTest is Base {
         address payable t = payable(address(treasury));
         address noCode = makeAddr("no code");
         vm.expectRevert(QuantumBoys.BadSetup.selector);
-        new QuantumBoys(SealFactory(noCode), renderer, t, artist, mintStart, mintEnd);
+        new QuantumBoys(SealFactory(noCode), renderer, t, artist, mintStart, mintEnd, allowlistRoot);
         vm.expectRevert(QuantumBoys.BadSetup.selector);
-        new QuantumBoys(factory, IQuantumBoysRenderer(noCode), t, artist, mintStart, mintEnd);
+        new QuantumBoys(factory, IQuantumBoysRenderer(noCode), t, artist, mintStart, mintEnd, allowlistRoot);
         vm.expectRevert(QuantumBoys.BadSetup.selector);
-        new QuantumBoys(factory, renderer, t, artist, mintStart, mintStart);
+        new QuantumBoys(factory, renderer, t, artist, mintStart, mintStart, allowlistRoot);
         // the treasury must be a Seal
         vm.expectRevert(QuantumBoys.TreasuryNotASeal.selector);
-        new QuantumBoys(factory, renderer, payable(alice), artist, mintStart, mintEnd);
+        new QuantumBoys(factory, renderer, payable(alice), artist, mintStart, mintEnd, allowlistRoot);
     }
 
     function test_constructor_theArtistIsASealOrItsAddress() public {
         address payable t = payable(address(treasury));
         vm.expectRevert(QuantumBoys.BadSetup.selector);
-        new QuantumBoys(factory, renderer, t, payable(address(0)), mintStart, mintEnd);
+        new QuantumBoys(factory, renderer, t, payable(address(0)), mintStart, mintEnd, allowlistRoot);
         // code that isn't a factory Seal (here: the renderer) is refused
         vm.expectRevert(QuantumBoys.ArtistNotASeal.selector);
-        new QuantumBoys(factory, renderer, t, payable(address(renderer)), mintStart, mintEnd);
+        new QuantumBoys(factory, renderer, t, payable(address(renderer)), mintStart, mintEnd, allowlistRoot);
         // a Seal that exists is fine, and so is the address of one not made yet (setUp's)
         address payable made = payable(address(_aliceSeal()));
-        QuantumBoys b = new QuantumBoys(factory, renderer, t, made, mintStart, mintEnd);
+        QuantumBoys b = new QuantumBoys(factory, renderer, t, made, mintStart, mintEnd, allowlistRoot);
         assertEq(b.royaltySplitter().artist(), made);
         assertEq(artist.code.length, 0);
         assertEq(boys.royaltySplitter().artist(), artist);
@@ -144,11 +144,11 @@ contract QuantumBoysTest is Base {
     function test_mint_onlyDuringTheSale() public {
         vm.prank(alice, alice);
         vm.expectRevert(QuantumBoys.NotStarted.selector);
-        boys.mint{value: 0.015 ether}(alice, 1);
+        boys.mint(alice, 1);
         vm.warp(mintEnd);
         vm.prank(alice, alice);
         vm.expectRevert(QuantumBoys.SaleOver.selector);
-        boys.mint{value: 0.015 ether}(alice, 1);
+        boys.mint(alice, 1);
     }
 
     function test_mint_assignsIdsWithHiddenTraits() public {
@@ -162,47 +162,47 @@ contract QuantumBoysTest is Base {
     }
 
     function test_mint_rejectsBadInput() public {
-        vm.warp(mintStart);
+        vm.warp(boys.publicStart()); // the public sale
         vm.startPrank(alice, alice);
         vm.expectRevert(QuantumBoys.BadQuantity.selector);
         boys.mint{value: 0}(alice, 0);
         vm.expectRevert(QuantumBoys.WrongPayment.selector);
-        boys.mint{value: 0.014 ether}(alice, 1);
+        boys.mint{value: 1}(alice, 1); // free: any ETH sent is refused
         vm.expectRevert(QuantumBoys.WrongPayment.selector);
-        boys.mint{value: 0.031 ether}(alice, 2);
+        boys.mint{value: 0.03 ether}(alice, 2);
         address impl = factory.implementation();
         vm.expectRevert(QuantumBoys.BadRecipient.selector);
-        boys.mint{value: 0.015 ether}(impl, 1);
+        boys.mint(impl, 1);
         address nr = address(new NoReceiver());
         vm.expectRevert(abi.encodeWithSelector(IERC721Errors.ERC721InvalidReceiver.selector, nr));
-        boys.mint{value: 0.015 ether}(nr, 1);
+        boys.mint(nr, 1);
         vm.stopPrank();
     }
 
-    function test_mint_tenPerWallet() public {
-        _mint(alice, 6);
-        _mint(bob, 4); // alice pays, so it counts against alice
-        assertEq(boys.mintedBy(alice), 10);
+    function test_mint_sixPerWallet() public {
+        _mint(alice, 4);
+        _mint(bob, 2); // alice sends it, so it counts against alice
+        assertEq(boys.mintedBy(alice), 6);
         vm.prank(alice, alice);
         vm.expectRevert(QuantumBoys.WalletLimit.selector);
-        boys.mint{value: 0.015 ether}(alice, 1);
+        boys.mint(alice, 1);
         vm.prank(alice, alice);
         vm.expectRevert(QuantumBoys.WalletLimit.selector);
-        boys.mint{value: 11 * 0.015 ether}(bob, 11);
-        _mintFrom(bob, bob, 10); // bob's own allowance is untouched
+        boys.mint(bob, 7);
+        _mintFrom(bob, bob, 6); // bob's own allowance is untouched
     }
 
     /// A contract can't buy the sale in one transaction: the limit follows the transaction sender.
     function test_mint_contractCantBypassTheLimit() public {
-        vm.warp(mintStart);
+        vm.warp(boys.publicStart()); // the public sale
         BulkMinter bulk = new BulkMinter();
         vm.deal(alice, 10 ether);
         vm.prank(alice, alice);
         vm.expectRevert(QuantumBoys.WalletLimit.selector);
-        bulk.mintMany{value: 2 * 10 * 0.015 ether}(boys, 2);
+        bulk.mintMany(boys, 2);
         vm.prank(alice, alice);
-        bulk.mintMany{value: 10 * 0.015 ether}(boys, 1);
-        assertEq(boys.totalMinted(), 10);
+        bulk.mintMany(boys, 1);
+        assertEq(boys.totalMinted(), 6);
     }
 
     function test_mint_soldOut() public {
@@ -210,7 +210,7 @@ contract QuantumBoysTest is Base {
         assertEq(boys.totalMinted(), 512);
         vm.prank(alice, alice);
         vm.expectRevert(QuantumBoys.SoldOut.selector);
-        boys.mint{value: 0.015 ether}(alice, 1);
+        boys.mint(alice, 1);
     }
 
     function test_mint_intoASeal_isSealed() public {
@@ -223,22 +223,20 @@ contract QuantumBoysTest is Base {
 
     // ------------------------------------------------------------ money
 
-    /// Every wei of sale money stays here until withdraw sends it to the treasury.
-    function test_saleMoney_waitsForTheTreasury() public {
-        _mint(alice, 3);
-        assertEq(address(boys).balance, 3 * 0.015 ether);
-        assertEq(address(treasury).balance, 0);
-    }
-
-    function test_sellout_allGoesToTheTreasury() public {
+    /// Minting is free: a sellout brings in no ETH, and nothing is owed to anyone.
+    function test_sellout_bringsInNoEth() public {
         _sellOut();
-        boys.withdraw();
-        assertEq(address(treasury).balance, 7.68 ether);
         assertEq(address(boys).balance, 0);
+        assertEq(address(treasury).balance, 0);
+        vm.expectRevert(QuantumBoys.NothingToWithdraw.selector);
+        boys.withdraw();
     }
 
-    function test_withdraw_anyoneCanCall_onlyToTreasury() public {
+    /// ETH forced in (it has no receive function, but selfdestruct or a block reward can still
+    /// add some) can only go to the treasury, and anyone can send it there.
+    function test_withdraw_strayEth_anyoneCanCall_onlyToTreasury() public {
         _mint(alice, 2);
+        vm.deal(address(boys), 0.03 ether);
         vm.prank(bob);
         boys.withdraw();
         assertEq(address(treasury).balance, 0.03 ether);
@@ -387,8 +385,7 @@ contract QuantumBoysTest is Base {
     /// contract couldn't pay. Now the seller is paid (or owed, with the money kept) first, and
     /// withdraw and claimProceeds can't be entered from inside buy.
     function test_buy_buyersCodeCantSendThePriceToTheTreasury() public {
-        _mint(alice, 2);
-        boys.withdraw(); // the sale money is out: the contract holds nothing
+        _mint(alice, 2); // free: the contract holds nothing
         blindNow = boys.revealSeed() == 0;
         vm.prank(alice);
         boys.list(1, 1 ether, vm.getBlockTimestamp() + 1 days, blindNow);
@@ -407,7 +404,6 @@ contract QuantumBoysTest is Base {
         // A seller that can't take ETH is owed the price, and the money stays there for it.
         EthRefuser refuser = new EthRefuser();
         _mint(address(refuser), 1); // Boy 3
-        boys.withdraw();
         refuser.list(boys, 3, 1 ether);
         new ReenteringBuyer(boys).buy{value: 1 ether}(3, false);
         assertEq(boys.proceedsOf(address(refuser)), 0.9 ether);
@@ -565,7 +561,8 @@ contract QuantumBoysTest is Base {
         boys.buy{value: 1 ether}(1, bob);
         assertEq(boys.proceedsOf(address(seller)), 0.9 ether);
         assertEq(boys.proceedsOwed(), 0.9 ether);
-        // the sale money stays separate from the seller's proceeds
+        // the seller's proceeds can't be withdrawn to the treasury
+        vm.expectRevert(QuantumBoys.NothingToWithdraw.selector);
         boys.withdraw();
         assertEq(address(boys).balance, 0.9 ether);
         vm.expectRevert(QuantumBoys.PayFailed.selector);

@@ -2,10 +2,12 @@
 
 For the audit firm. One page on what to audit, how to run it, and what is already known.
 
-**Status:** not deployed anywhere. **Version to audit:** the second freeze of 2026-12-08, git tag `audit-freeze-2026-12-08b`: the 1,043 files
-listed in `FREEZE-2026-12-08b.sha256` (SHA-256 of its list: `808beb6fa74a7359a14d02d89019e13b4cabc8eb60dba0003d6c271a03140bde`).
-To check your copy, from the project folder: `tail -n +5 contracts/audit/FREEZE-2026-12-08b.sha256 | shasum -a 256 -c`.
-It adds the fixes for our own audit run 3 (`FUSED-AUDIT-2026-12-08-run3.md`) to the first freeze of
+**Status:** not deployed anywhere. **Version to audit:** the freeze of 2026-12-09, git tag `audit-freeze-2026-12-09`: the 1,045 files
+listed in `FREEZE-2026-12-09.sha256` (SHA-256 of its list: `1b4a9f67cdbf80cd010139be64c61aab97affc3655ee1359c1133e67b7a39262`).
+To check your copy, from the project folder: `tail -n +5 contracts/audit/FREEZE-2026-12-09.sha256 | shasum -a 256 -c`.
+It makes the mint free, with an allowlist for the first two hours and 6 per wallet (item 9 below),
+on top of the second freeze of 2026-12-08 (tag `audit-freeze-2026-12-08b`, list
+`FREEZE-2026-12-08b.sha256`), which added the fixes for our own audit run 3 (`FUSED-AUDIT-2026-12-08-run3.md`) to the first freeze of
 2026-12-08 (list `FREEZE-2026-12-08.sha256`, the version run 3 audited; it was never committed on
 its own, so it has no tag), which added the fixes for outside audit 2 (`OUTSIDE-AUDIT-2-2026-12-08.md`) to the third freeze of
 2026-12-07 (tag `audit-freeze-2026-12-07c`, list `FREEZE-2026-12-07c.sha256`), which added the
@@ -18,7 +20,7 @@ vendored libraries' own git histories are kept beside them as `.git-upstream`, o
 
 ## What it is
 
-512 NFTs ("Boys") on Ethereum mainnet at 0.015 ETH. A Boy can sit in a "Seal", a smart wallet that
+512 NFTs ("Boys") on Ethereum mainnet, free to mint (an allowlist for the first two hours, then a public sale, 6 per wallet). A Boy can sit in a "Seal", a smart wallet that
 acts only on post-quantum signatures: a Falcon-512 main key and an SLH-DSA-SHA2-128s backup key.
 Main-key actions wait in "the box" for the wait each holder picks (3 to 30 days); the backup key can sound an alarm; both keys together
 act at once; a lost main key is recovered by the backup key after 7 days. Nobody has any power
@@ -73,6 +75,13 @@ OpenZeppelin's ERC-721 IS in scope).
    code, the Falcon conversions, the page's Content-Security-Policy, and the `@noble` packages
    (`@noble/post-quantum` is not independently audited and its Falcon signing makes no
    side-channel claim).
+9. **The free mint and its allowlist (new 2026-12-09, after outside audit 2):** `allowlistMint`
+   (an OpenZeppelin Merkle proof of `keccak256(bytes.concat(keccak256(abi.encode(wallet))))` against a
+   root fixed at deploy), `mint` (public sale only), `capFor`, `publicStart`. The limits: 1 per
+   wallet in the first hour, 2 in all by the end of the second, 6 over the whole sale. Can a wallet
+   mint before its phase, past its limit, without being on the list, or with someone else's proof?
+   Is counting by `tx.origin` (or a Seal acting for itself) right here? The root comes from
+   `script/allowlist.mjs`; the launch script requires one on mainnet. KNOWN-STATE D7.
 
 The longer list, by file: `../README.md`, "Audit focus".
 
@@ -100,6 +109,9 @@ cd wallet && node --test test/core.test.js test/e2e.test.js
   chain with the real verifiers; the rehearsal; and the Monte Carlo
   (a million random actions, `montecarlo/RESULTS.md`; run before the fee, which its invariants
   now also check).
+- On 2026-12-09, with the free mint and its allowlist: 280 contract tests (14 in
+  `test/MintPhases.t.sol`, one of them a fuzz test), 29 wallet unit tests, 20 live-chain wallet
+  tests and the rehearsal pass.
 - `foundry.toml` turns off Foundry 1.8's `dynamic_test_linking`. With it on, a test that expects
   a contract creation to revert stops there and passes, and its later lines never run.
 - `rehearse-local.sh` runs the whole launch on a throwaway local chain with the real verifiers:
