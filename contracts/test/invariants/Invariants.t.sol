@@ -89,7 +89,7 @@ contract Handler is Test {
     function _both(Seal seal, Seal.Call[] memory calls) internal returns (bool ok) {
         (bytes memory pk, bytes memory bpk) = _pksOf(seal);
         Seal.Terms memory terms = Seal.Terms(block.timestamp + 1 hours, 0, address(0), 0);
-        bytes32 d = seal.executeWithBothDigest(calls, terms, seal.nonce());
+        bytes32 d = seal.executeWithBothDigest(calls, terms, seal.bothNonce());
         bytes memory ms = falcon.sign(pk, PQVerify.message(d));
         bytes memory bs = slh.sign(bpk, PQVerify.message(d));
         try seal.executeWithBoth(calls, terms, pk, ms, bpk, bs) {
@@ -189,7 +189,7 @@ contract Handler is Test {
         if (!_isSealAddr(owner)) return;
         Seal seal = Seal(payable(owner));
         uint256 p = bound(price, 1, 5 ether);
-        if (!_both(seal, _one(address(boys), abi.encodeCall(QuantumBoys.list, (id, p, block.timestamp + 1 days))))) return;
+        if (!_both(seal, _one(address(boys), abi.encodeCall(QuantumBoys.list, (id, p, block.timestamp + 1 days, boys.revealSeed() == 0))))) return;
         if (buyerSeed % 3 == 0) {
             // a buyer contract that tries to send the price to the treasury when the Boy arrives
             ReenteringBuyer rb = new ReenteringBuyer(boys);

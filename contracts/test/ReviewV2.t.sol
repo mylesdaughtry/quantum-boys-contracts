@@ -98,7 +98,7 @@ contract ReviewV2Test is Base {
         _freeze(address(slh));
         Seal.Call[] memory calls = _call(address(boys), 0, abi.encodeCall(IERC721.transferFrom, (address(seal), thief, 1)));
         Seal.Terms memory terms = _terms(0);
-        bytes32 d = seal.executeWithBothDigest(calls, terms, seal.nonce());
+        bytes32 d = seal.executeWithBothDigest(calls, terms, seal.bothNonce());
         bytes memory s1 = _sign(address(slh), slhMainPk, d);
         bytes memory s2 = _sign(address(slh), aliceBackupPk, d);
         vm.prank(thief);
@@ -132,9 +132,10 @@ contract ReviewV2Test is Base {
         assertEq(boys.ownerOf(1), address(seal));
     }
 
-    /// Same algorithm, two verifiers, one of them frozen: the other is still sound, so both keys
-    /// together still work.
-    function test_review1_sameAlgorithm_oneVerifierStillTrusted_bothKeysWork() public {
+    /// Same algorithm, two verifiers, one of them frozen. Both keys together are refused: the
+    /// frozen half can be forged, so the other key alone would count as both (audit run 3, QB-24).
+    /// The backup key (still trusted) gets the holder out by recovery.
+    function test_review1_sameAlgorithm_oneVerifierFrozen_bothKeysRefused() public {
         MockPQVerifier slh2 = new MockPQVerifier("slh-dsa 2");
         _listAndWait(address(slh2), SLH);
         bytes memory mainPk = bytes("main on slh 2");
@@ -145,7 +146,13 @@ contract ReviewV2Test is Base {
         assertEq(_mainVerifier(seal), address(slh2));
         vm.deal(address(seal), 1 ether);
         _freeze(address(slh2));
-        _execBoth(seal, mainPk, aliceBackupPk, _call(bob, 0.1 ether, ""));
+        Seal.Call[] memory pay = _call(bob, 0.1 ether, "");
+        Seal.Terms memory t = _terms(0);
+        vm.expectRevert(Seal.Untrusted.selector);
+        seal.executeWithBoth(pay, t, mainPk, hex"00", aliceBackupPk, hex"00");
+        bytes memory newPk = bytes("main on falcon again");
+        _recoverOnto(seal, aliceBackupPk, address(falcon), newPk);
+        _execBoth(seal, newPk, aliceBackupPk, pay);
         assertEq(address(seal).balance, 0.9 ether);
     }
 
@@ -175,8 +182,15 @@ contract ReviewV2Test is Base {
         bytes memory sig = _signExec(seal, pk, calls, terms);
         vm.expectRevert(Seal.Untrusted.selector);
         seal.queue(calls, terms, pk, sig);
-        // ...but both keys get the Boys out
-        _execBoth(seal, pk, bpk, calls);
+        // ...nor both keys at once (the Falcon half can be forged now; audit run 3, QB-24)...
+        vm.expectRevert(Seal.Untrusted.selector);
+        seal.executeWithBoth(calls, terms, pk, sig, bpk, sig);
+        // ...but the backup key's recovery onto a sound verifier gets the Boys out
+        MockPQVerifier repaired = new MockPQVerifier("a fixed falcon verifier");
+        _listAndWait(address(repaired), FALCON);
+        bytes memory newPk = bytes("carol after the break");
+        _recoverOnto(seal, bpk, address(repaired), newPk);
+        _execBoth(seal, newPk, bpk, calls);
         assertEq(boys.ownerOf(1), bob);
     }
 

@@ -227,7 +227,8 @@ contract BoxTest is Base {
     // ------------------------------------------------------------ jail
 
     /// Someone proves Falcon's verifier broken. Orders already in the box can never run,
-    /// and no new ones get in. Both keys still work.
+    /// and no new ones get in. Both keys together can't act at once either (anyone can forge the
+    /// Falcon half now; audit run 3, QB-24): the way out is the backup key's recovery.
     function test_freeze_jailsQueuedOrders() public {
         Seal seal = _aliceSeal();
         _mint(address(seal), 2);
@@ -241,7 +242,16 @@ contract BoxTest is Base {
         _run(seal, q);
         assertEq(boys.ownerOf(1), address(seal));
 
-        _execBoth(seal, alicePk, aliceBackupPk, _move(seal, 2, alice));
+        Seal.Call[] memory out = _move(seal, 2, alice);
+        Seal.Terms memory t = _terms(0);
+        vm.expectRevert(Seal.Untrusted.selector);
+        seal.executeWithBoth(out, t, alicePk, hex"00", aliceBackupPk, hex"00");
+
+        MockPQVerifier repaired = new MockPQVerifier("a fixed falcon verifier");
+        _listAndWait(address(repaired), FALCON);
+        bytes memory newPk = bytes("alice after the break");
+        _recoverOnto(seal, aliceBackupPk, address(repaired), newPk);
+        _execBoth(seal, newPk, aliceBackupPk, _move(seal, 2, alice));
         assertEq(boys.ownerOf(2), alice);
     }
 
@@ -289,7 +299,7 @@ contract BoxTest is Base {
     function test_lockdown_killsListings() public {
         Seal seal = _aliceSeal();
         _mint(address(seal), 1);
-        _exec(seal, alicePk, _call(address(boys), 0, abi.encodeCall(QuantumBoys.list, (1, 1 ether, vm.getBlockTimestamp() + 30 days))));
+        _exec(seal, alicePk, _call(address(boys), 0, abi.encodeCall(QuantumBoys.list, (1, 1 ether, vm.getBlockTimestamp() + 30 days, boys.revealSeed() == 0))));
         _alarm(seal);
         vm.prank(bob);
         vm.expectRevert(QuantumBoys.ListingExpired.selector);
@@ -398,7 +408,7 @@ contract BoxTest is Base {
         );
         fix[1] = Seal.Call(address(seal), 0, abi.encodeCall(Seal.endLockdown, ()));
         Seal.Terms memory terms = _terms(0);
-        bytes32 d = seal.executeWithBothDigest(fix, terms, seal.nonce());
+        bytes32 d = seal.executeWithBothDigest(fix, terms, seal.bothNonce());
         bytes memory sig = _sign(address(falcon), alicePk, d);
         bytes memory backupSig = _sign(address(slh), aliceBackupPk, d);
 
@@ -426,7 +436,7 @@ contract BoxTest is Base {
         Seal.Call[] memory outer =
             _call(address(seal), 0, abi.encodeCall(Seal.run, (inner.calls, inner.terms, inner.nonce)));
         Seal.Terms memory terms = _terms(0);
-        bytes32 d = seal.executeWithBothDigest(outer, terms, seal.nonce());
+        bytes32 d = seal.executeWithBothDigest(outer, terms, seal.bothNonce());
         bytes memory sig = _sign(address(falcon), alicePk, d);
         bytes memory backupSig = _sign(address(slh), aliceBackupPk, d);
         vm.expectRevert(abi.encodeWithSelector(Seal.CallFailed.selector, 0, abi.encodeWithSelector(Seal.Busy.selector)));
@@ -670,14 +680,14 @@ contract BoxTest is Base {
 
         Seal.Call[] memory tooShort = _call(address(seal), 0, abi.encodeCall(Seal.setOrderDelay, (3 days - 1)));
         Seal.Terms memory terms = _terms(0);
-        bytes32 d = seal.executeWithBothDigest(tooShort, terms, seal.nonce());
+        bytes32 d = seal.executeWithBothDigest(tooShort, terms, seal.bothNonce());
         bytes memory sig = _sign(address(falcon), alicePk, d);
         bytes memory bsig = _sign(address(slh), aliceBackupPk, d);
         vm.expectRevert(abi.encodeWithSelector(Seal.CallFailed.selector, 0, abi.encodeWithSelector(Seal.BadDelay.selector)));
         seal.executeWithBoth(tooShort, terms, alicePk, sig, aliceBackupPk, bsig);
 
         Seal.Call[] memory tooLong = _call(address(seal), 0, abi.encodeCall(Seal.setOrderDelay, (30 days + 1)));
-        d = seal.executeWithBothDigest(tooLong, terms, seal.nonce());
+        d = seal.executeWithBothDigest(tooLong, terms, seal.bothNonce());
         sig = _sign(address(falcon), alicePk, d);
         bsig = _sign(address(slh), aliceBackupPk, d);
         vm.expectRevert(abi.encodeWithSelector(Seal.CallFailed.selector, 0, abi.encodeWithSelector(Seal.BadDelay.selector)));

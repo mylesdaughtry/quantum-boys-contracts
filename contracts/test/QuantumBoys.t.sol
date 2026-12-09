@@ -80,7 +80,7 @@ contract EthRefuser {
     }
 
     function list(QuantumBoys boys, uint256 id, uint256 price) external {
-        boys.list(id, price, block.timestamp + 1 days);
+        boys.list(id, price, block.timestamp + 1 days, boys.revealSeed() == 0);
     }
 
     function claim(QuantumBoys boys) external {
@@ -389,8 +389,9 @@ contract QuantumBoysTest is Base {
     function test_buy_buyersCodeCantSendThePriceToTheTreasury() public {
         _mint(alice, 2);
         boys.withdraw(); // the sale money is out: the contract holds nothing
+        blindNow = boys.revealSeed() == 0;
         vm.prank(alice);
-        boys.list(1, 1 ether, vm.getBlockTimestamp() + 1 days);
+        boys.list(1, 1 ether, vm.getBlockTimestamp() + 1 days, blindNow);
         ReenteringBuyer buyer = new ReenteringBuyer(boys);
         uint256 aliceBefore = alice.balance;
         uint256 treasuryBefore = address(treasury).balance;
@@ -415,8 +416,9 @@ contract QuantumBoysTest is Base {
         boys.withdraw();
 
         // A buyer that insists on the sweep can't buy at all.
+        blindNow = boys.revealSeed() == 0;
         vm.prank(alice);
-        boys.list(2, 1 ether, vm.getBlockTimestamp() + 1 days);
+        boys.list(2, 1 ether, vm.getBlockTimestamp() + 1 days, blindNow);
         ReenteringBuyer insisting = new ReenteringBuyer(boys);
         vm.expectRevert(QuantumBoys.Reentrant.selector);
         insisting.buy{value: 1 ether}(2, true);
@@ -427,8 +429,9 @@ contract QuantumBoysTest is Base {
     /// can't be bought; nothing can be listed until the reveal; listings made after it work.
     function test_listing_blindListingsEndWhenTheRevealIsScheduled() public {
         _mint(alice, 2);
+        blindNow = boys.revealSeed() == 0;
         vm.prank(alice);
-        boys.list(1, 0.02 ether, vm.getBlockTimestamp() + 1 days);
+        boys.list(1, 0.02 ether, vm.getBlockTimestamp() + 1 days, blindNow);
         (,,,, bool blind) = boys.listings(1);
         assertTrue(blind);
         _sellOut();
@@ -437,9 +440,10 @@ contract QuantumBoysTest is Base {
         vm.prank(bob);
         vm.expectRevert(QuantumBoys.ListingExpired.selector);
         boys.buy{value: 0.02 ether}(1, bob);
+        blindNow = boys.revealSeed() == 0;
         vm.prank(alice);
         vm.expectRevert(QuantumBoys.RevealPending.selector);
-        boys.list(2, 0.02 ether, vm.getBlockTimestamp() + 1 days);
+        boys.list(2, 0.02 ether, vm.getBlockTimestamp() + 1 days, blindNow);
 
         uint256 b = boys.revealBlock();
         vm.roll(b + 1);
@@ -448,8 +452,9 @@ contract QuantumBoysTest is Base {
         vm.prank(bob);
         vm.expectRevert(QuantumBoys.ListingExpired.selector);
         boys.buy{value: 0.02 ether}(1, bob);
+        blindNow = boys.revealSeed() == 0;
         vm.prank(alice);
-        boys.list(1, 0.05 ether, vm.getBlockTimestamp() + 1 days);
+        boys.list(1, 0.05 ether, vm.getBlockTimestamp() + 1 days, blindNow);
         (,,,, blind) = boys.listings(1);
         assertFalse(blind);
         vm.prank(bob);
@@ -462,7 +467,7 @@ contract QuantumBoysTest is Base {
         Seal bobSeal = _sealFor(bytes("bob falcon"), bytes("bob backup"));
         _mint(address(seal), 1);
         uint256 expiry = vm.getBlockTimestamp() + 7 days; // the listing order itself waits 3 days in the box
-        _exec(seal, alicePk, _call(address(boys), 0, abi.encodeCall(QuantumBoys.list, (1, 0.5 ether, expiry))));
+        _exec(seal, alicePk, _call(address(boys), 0, abi.encodeCall(QuantumBoys.list, (1, 0.5 ether, expiry, boys.revealSeed() == 0))));
         (address seller, uint96 price,,,) = boys.listings(1);
         assertEq(seller, address(seal));
         assertEq(price, 0.5 ether);
@@ -486,8 +491,8 @@ contract QuantumBoysTest is Base {
         Seal seal = _aliceSeal();
         _mint(address(seal), 2);
         uint256 expiry = vm.getBlockTimestamp() + 60 days;
-        _exec(seal, alicePk, _call(address(boys), 0, abi.encodeCall(QuantumBoys.list, (1, 0.5 ether, expiry))));
-        _exec(seal, alicePk, _call(address(boys), 0, abi.encodeCall(QuantumBoys.list, (2, 0.5 ether, expiry))));
+        _exec(seal, alicePk, _call(address(boys), 0, abi.encodeCall(QuantumBoys.list, (1, 0.5 ether, expiry, boys.revealSeed() == 0))));
+        _exec(seal, alicePk, _call(address(boys), 0, abi.encodeCall(QuantumBoys.list, (2, 0.5 ether, expiry, boys.revealSeed() == 0))));
         _freeze(address(falcon));
         vm.prank(bob);
         vm.expectRevert(QuantumBoys.ListingPaused.selector);
@@ -510,16 +515,19 @@ contract QuantumBoysTest is Base {
     function test_listing_rules() public {
         _mint(alice, 2);
         uint256 expiry = vm.getBlockTimestamp() + 1 days;
+        blindNow = boys.revealSeed() == 0;
         vm.prank(bob);
         vm.expectRevert(QuantumBoys.NotOwner.selector);
-        boys.list(1, 1 ether, expiry);
+        boys.list(1, 1 ether, expiry, blindNow);
         vm.startPrank(alice);
+        blindNow = boys.revealSeed() == 0;
         vm.expectRevert(QuantumBoys.BadPrice.selector);
-        boys.list(1, 0, expiry);
+        boys.list(1, 0, expiry, blindNow);
+        blindNow = boys.revealSeed() == 0;
         vm.expectRevert(QuantumBoys.BadExpiry.selector);
-        boys.list(1, 1 ether, vm.getBlockTimestamp());
-        boys.list(1, 1 ether, expiry);
-        boys.list(2, 1 ether, expiry);
+        boys.list(1, 1 ether, vm.getBlockTimestamp(), blindNow);
+        boys.list(1, 1 ether, expiry, boys.revealSeed() == 0);
+        boys.list(2, 1 ether, expiry, boys.revealSeed() == 0);
         // moving the Boy ends its listing
         boys.transferFrom(alice, bob, 2);
         vm.stopPrank();
@@ -531,8 +539,9 @@ contract QuantumBoysTest is Base {
         vm.expectRevert(QuantumBoys.NotOwner.selector);
         boys.cancelListing(1);
         // a changed price doesn't fill an order sent at the old price
+        blindNow = boys.revealSeed() == 0;
         vm.prank(alice);
-        boys.list(1, 2 ether, expiry);
+        boys.list(1, 2 ether, expiry, blindNow);
         vm.prank(bob);
         vm.expectRevert(QuantumBoys.WrongPayment.selector);
         boys.buy{value: 1 ether}(1, bob);

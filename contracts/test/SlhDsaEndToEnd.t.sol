@@ -127,11 +127,12 @@ contract SlhDsaEndToEndTest is Base {
         _gas("createSeal gas, mock Falcon + real SLH-DSA check", createGas);
         assertTrue(factory2.isSeal(address(seal)));
 
-        // a Boy minted straight into the Seal is sealed
+        // Boys minted straight into the Seal are sealed
         vm.warp(mintStart);
         vm.prank(bob, bob);
-        boys2.mint{value: 0.015 ether}(address(seal), 1);
+        boys2.mint{value: 0.03 ether}(address(seal), 2);
         assertTrue(boys2.isSealed(1));
+        assertTrue(boys2.isSealed(2));
 
         // the main key is lost: the backup key asks to move to a new Falcon key and a new backup key
         bytes memory newMainPk = bytes("alice's new falcon key");
@@ -190,24 +191,10 @@ contract SlhDsaEndToEndTest is Base {
             assertTrue(registry2.isTrusted(address(real)));
         }
 
-        // Someone proves the Falcon verifier broken: the mock lets anyone sign for a canary key, as
-        // a broken verifier would. It is frozen for every Seal at once.
-        bytes memory forged = falcon.sign(registry2.canaryKey(FALCON, 7), "any message at all");
-        registry2.commit(registry2.commitmentFor(address(falcon), 7, "any message at all", forged, bob));
-        vm.roll(vm.getBlockNumber() + registry2.PROOF_DELAY());
-        registry2.prove(address(falcon), 7, "any message at all", forged, bob);
-        assertFalse(registry2.isTrusted(address(falcon)), "Falcon is frozen");
-        assertFalse(boys2.isSealed(1), "a Seal on a frozen verifier doesn't count as sealed");
-
-        // the main key alone can't act any more...
+        // Both keys together act at once, with the real SLH-DSA check (both verifiers trusted).
         Seal.Call[] memory calls = _call(address(boys2), 0, abi.encodeCall(IERC721.transferFrom, (address(seal), bob, 1)));
         Seal.Terms memory terms = _terms(0);
-        bytes memory onlyMain = _sign(address(falcon), newMainPk, seal.executeDigest(calls, terms, seal.nonce()));
-        vm.expectRevert(Seal.Untrusted.selector);
-        seal.queue(calls, terms, newMainPk, onlyMain);
-
-        // ...but both keys together still get the Boy out (executeWithBoth needs only that the two keys' algorithms differ or one is trusted)
-        bytes32 bd = seal.executeWithBothDigest(calls, terms, seal.nonce());
+        bytes32 bd = seal.executeWithBothDigest(calls, terms, seal.bothNonce());
         bytes memory bothMain = _sign(address(falcon), newMainPk, bd);
         bytes memory bothBackup = _slhSig("bothMoveBoy", "aliceNew", bd);
         vm.prank(relayer);
@@ -220,6 +207,27 @@ contract SlhDsaEndToEndTest is Base {
         // the same signatures can't run it twice
         vm.expectRevert(Seal.BadSignature.selector);
         seal.executeWithBoth(calls, terms, newMainPk, bothMain, newBackupPk, bothBackup);
+
+        // Someone proves the Falcon verifier broken: the mock lets anyone sign for a canary key, as
+        // a broken verifier would. It is frozen for every Seal at once.
+        bytes memory forged = falcon.sign(registry2.canaryKey(FALCON, 7), "any message at all");
+        registry2.commit(registry2.commitmentFor(address(falcon), 7, "any message at all", forged, bob));
+        vm.roll(vm.getBlockNumber() + registry2.PROOF_DELAY());
+        registry2.prove(address(falcon), 7, "any message at all", forged, bob);
+        assertFalse(registry2.isTrusted(address(falcon)), "Falcon is frozen");
+        assertFalse(boys2.isSealed(2), "a Seal on a frozen verifier doesn't count as sealed");
+
+        // the main key alone can't act any more...
+        calls = _call(address(boys2), 0, abi.encodeCall(IERC721.transferFrom, (address(seal), bob, 2)));
+        bytes memory onlyMain = _sign(address(falcon), newMainPk, seal.executeDigest(calls, terms, seal.nonce()));
+        vm.expectRevert(Seal.Untrusted.selector);
+        seal.queue(calls, terms, newMainPk, onlyMain);
+        // ...nor as one half of "both keys": anyone can forge a Falcon signature now, so the backup
+        // key alone would count as both (audit run 3, QB-24). The way out is the backup key's
+        // recovery onto a sound verifier (tested with mocks in Seal.t.sol).
+        vm.expectRevert(Seal.Untrusted.selector);
+        seal.executeWithBoth(calls, terms, newMainPk, bothMain, newBackupPk, bothBackup);
+        assertEq(boys2.ownerOf(2), address(seal));
 
         if (record) return;
         // Each step plus a real Falcon check where it has one fits far under the per-transaction cap.

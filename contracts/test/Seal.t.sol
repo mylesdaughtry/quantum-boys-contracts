@@ -337,7 +337,8 @@ contract SealTest is Base {
         r.store(abi.encodeCall(Seal.executeWithBoth, (calls, terms, alicePk, ms, aliceBackupPk, bs)));
         seal.executeWithBoth(calls, terms, alicePk, ms, aliceBackupPk, bs);
         assertEq(r.lastError(), abi.encodeWithSelector(Seal.BadSignature.selector), "inner replay must fail on the nonce");
-        assertEq(seal.nonce(), 1);
+        assertEq(seal.bothNonce(), 1);
+        assertEq(seal.nonce(), 0, "a both-keys action leaves the main-key counter alone");
     }
 
     function test_executing_onlyDuringCalls() public {
@@ -632,8 +633,9 @@ contract SealTest is Base {
         _freeze(address(falcon));
 
         assertFalse(seal.isProtected());
-        // both keys still sign (same rule as executeWithBoth: a forged Falcon signature alone is useless)
-        assertEq(seal.isValidSignature(hash, sig1271), IERC1271.isValidSignature.selector);
+        // nor do both keys sign for other contracts: anyone can forge the Falcon half now, so the
+        // backup key alone would count as both (same rule as executeWithBoth; audit run 3, QB-24)
+        assertEq(seal.isValidSignature(hash, sig1271), bytes4(0xffffffff));
         Seal.Call[] memory calls = _call(address(target), 0, abi.encodeCall(Target.set, (1)));
         Seal.Terms memory terms = _terms(0);
         bytes memory sig = _signExec(seal, alicePk, calls, terms);
@@ -671,7 +673,7 @@ contract SealTest is Base {
         _freeze(address(slh));
         _execBoth(seal, alicePk, aliceBackupPk, _call(address(target), 0, abi.encodeCall(Target.set, (77))));
         assertEq(target.value(), 77);
-        assertEq(seal.nonce(), 1);
+        assertEq(seal.bothNonce(), 1);
     }
 
     function test_executeWithBoth_needsBothSignatures() public {
@@ -694,8 +696,9 @@ contract SealTest is Base {
         seal.executeWithBoth(calls, terms, alicePk, sig, aliceBackupPk, backupSig);
     }
 
-    /// A broken main verifier that accepts anything is harmless once frozen: the both-keys path
-    /// still needs the real backup signature.
+    /// A broken main verifier that accepts anything is harmless once frozen: the main key alone
+    /// can't act, and neither can "both keys", even with the real backup signature, because the
+    /// frozen half is forgeable (audit run 3, QB-24).
     function test_brokenMainVerifier_frozen_isHarmless() public {
         // "falcon accepts everything": a Seal that opted in to an always-true main verifier
         address broken = address(new BrokenFalcon());
@@ -709,8 +712,11 @@ contract SealTest is Base {
         Seal.Terms memory terms = _terms(0);
         vm.expectRevert(Seal.Untrusted.selector);
         seal.queue(calls, terms, alicePk, hex"00");
-        vm.expectRevert(Seal.BadSignature.selector);
+        vm.expectRevert(Seal.Untrusted.selector);
         seal.executeWithBoth(calls, terms, alicePk, hex"00", aliceBackupPk, hex"00");
+        bytes memory realBackup = _sign(address(slh), aliceBackupPk, seal.executeWithBothDigest(calls, terms, seal.bothNonce()));
+        vm.expectRevert(Seal.Untrusted.selector);
+        seal.executeWithBoth(calls, terms, alicePk, hex"00", aliceBackupPk, realBackup);
     }
 
     /// Every signed message names the chain and the Seal, so nothing can be replayed elsewhere.
@@ -822,7 +828,7 @@ contract SealTest is Base {
         calls[2] = Seal.Call(address(probe), 1 wei, new bytes(100_000));
         Seal.Terms memory terms = _terms(0);
         terms.minGas = 3_000_000;
-        bytes32 d = seal.executeWithBothDigest(calls, terms, seal.nonce());
+        bytes32 d = seal.executeWithBothDigest(calls, terms, seal.bothNonce());
         bytes memory both = abi.encodeCall(
             Seal.executeWithBoth,
             (calls, terms, alicePk, _sign(address(falcon), alicePk, d), aliceBackupPk, _sign(address(slh), aliceBackupPk, d))
@@ -851,7 +857,7 @@ contract SealTest is Base {
         Seal.Call[] memory calls = _call(to, 0, "");
         Seal.Terms memory terms = _terms(0);
         terms.minGas = minGas;
-        bytes32 d = seal.executeWithBothDigest(calls, terms, seal.nonce());
+        bytes32 d = seal.executeWithBothDigest(calls, terms, seal.bothNonce());
         bytes memory both = abi.encodeCall(
             Seal.executeWithBoth,
             (calls, terms, alicePk, _sign(address(falcon), alicePk, d), aliceBackupPk, _sign(address(slh), aliceBackupPk, d))

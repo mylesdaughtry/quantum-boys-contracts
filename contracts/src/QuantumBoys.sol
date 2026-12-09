@@ -106,6 +106,7 @@ contract QuantumBoys is ERC721, IERC4906, IERC2981 {
     error PayFailed();
     error SaleNotOver();
     error RevealPending();
+    error RevealChanged();
     error AlreadyRevealed();
     error TooEarly();
     error RevealMissed();
@@ -222,9 +223,14 @@ contract QuantumBoys is ERC721, IERC4906, IERC2981 {
     ///         A listing made before the reveal was priced blind: it ends as soon as the reveal is
     ///         scheduled, before anyone can work out which art the Boy gets. Nothing can be listed
     ///         between scheduling and the reveal itself.
-    function list(uint256 id, uint256 price, uint256 expiry) external {
+    ///         `blind` is what the seller priced for: true before the reveal, false after it. It must
+    ///         match when the listing is made. A Seal's listing can be signed days before it runs
+    ///         (a main-key order waits in the box), so without it an order signed blind could run
+    ///         after the reveal and list the Boy at its blind price as an ordinary listing, for
+    ///         anyone who has seen its art to buy (audit run 3, QB-22). Such an order now never runs.
+    function list(uint256 id, uint256 price, uint256 expiry, bool blind) external {
         if (msg.sender != _requireOwned(id)) revert NotOwner();
-        bool blind = revealSeed == 0;
+        if (blind != (revealSeed == 0)) revert RevealChanged();
         if (blind && revealBlock != 0) revert RevealPending();
         if (price == 0 || price > type(uint96).max) revert BadPrice();
         if (expiry <= block.timestamp || expiry > type(uint64).max) revert BadExpiry();

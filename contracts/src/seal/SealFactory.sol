@@ -86,8 +86,8 @@ contract SealFactory {
 
     /// @dev Both verifiers must be launch verifiers; the backup's must be SLH-DSA-SHA2-128s. A
     ///      launch verifier proved broken since still counts, so a Seal whose address already holds
-    ///      Boys can always be created by the holder of its keys. Such a Seal can't act on its main
-    ///      key alone; its holder gets out with recovery or executeWithBoth.
+    ///      Boys can always be created by the holder of its keys. Such a Seal can't act with the frozen
+    ///      key; its holder gets out with the other one (a recovery, or a main-key order).
     function _checkKeys(Seal.Key calldata main, Seal.Key calldata backup) internal view {
         if (main.keyHash == 0 || backup.keyHash == 0 || main.keyHash == backup.keyHash) revert BadKey();
         if (!registry.entry(main.verifier).launch) revert Untrusted();

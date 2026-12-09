@@ -18,8 +18,9 @@ import {PQVerify} from "./PQVerify.sol";
 ///         phrase, so nobody holds their private keys and nobody ever can (see canaryKey). An
 ///         honest signer can never sign for one. Anyone who shows a signature that a verifier
 ///         accepts under a canary key has proved that verifier broken (or the algorithm itself),
-///         and freezes it, at once and for good. A frozen verifier authorizes nothing; a Seal on it
-///         gets out with its backup key or with both keys together. Freezing can't move anything.
+///         and freezes it, at once and for good. A frozen verifier authorizes nothing, not even as one
+///         half of a both-keys action (audit run 3, QB-24); a Seal on it gets out with its other
+///         key, the slow way (a recovery, or a main-key order). Freezing can't move anything.
 ///
 ///         What a canary can't catch (outside audit 1, OA-1; the owner's decision, 2026-12-07). A
 ///         canary key is uniformly random and has never signed anything, so only a forgery made

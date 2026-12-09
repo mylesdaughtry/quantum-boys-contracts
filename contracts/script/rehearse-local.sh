@@ -100,7 +100,8 @@ echo "== 7. a resale in the built-in market: 10% to the fee splitter, then half 
 SPLITTER=$(cast call $BOYS "royaltySplitter()(address)" --rpc-url $RPC)
 ARTIST=$(cast call $SPLITTER "artist()(address)" --rpc-url $RPC)
 EXPIRY=$(($(cast block latest --field timestamp --rpc-url $RPC) + 86400))
-cast send $BOYS "list(uint256,uint256,uint256)" 2 1000000000000000000 $EXPIRY --unlocked --from $BUYER --rpc-url $RPC >/dev/null
+BLIND=$([ "$(cast call $BOYS "revealSeed()(bytes32)" --rpc-url $RPC)" = 0x0000000000000000000000000000000000000000000000000000000000000000 ] && echo true || echo false) # priced before the reveal? (audit run 3, QB-22)
+cast send $BOYS "list(uint256,uint256,uint256,bool)" 2 1000000000000000000 $EXPIRY $BLIND --unlocked --from $BUYER --rpc-url $RPC >/dev/null
 S0=$(cast balance $BUYER --rpc-url $RPC)
 cast send $BOYS "buy(uint256,address)" 2 $BUYER2 --value 1ether --unlocked --from $BUYER2 --rpc-url $RPC >/dev/null
 GOT=$(($(cast balance $BUYER --rpc-url $RPC) - S0))

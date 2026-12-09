@@ -58,8 +58,9 @@ contract FeeTest is Base {
     function _listed(address seller, uint256 price) internal returns (uint256 id) {
         _mint(seller, 1);
         id = boys.totalMinted();
+        blindNow = boys.revealSeed() == 0;
         vm.prank(seller);
-        boys.list(id, price, vm.getBlockTimestamp() + 1 days);
+        boys.list(id, price, vm.getBlockTimestamp() + 1 days, blindNow);
     }
 
     // ------------------------------------------------------------ the fee on a sale here
@@ -106,7 +107,7 @@ contract FeeTest is Base {
     function test_fee_aSealSellerGets90Too() public {
         Seal seal = _aliceSeal();
         _mint(address(seal), 1);
-        _execBoth(seal, alicePk, aliceBackupPk, _call(address(boys), 0, abi.encodeCall(QuantumBoys.list, (1, 2 ether, vm.getBlockTimestamp() + 1 days))));
+        _execBoth(seal, alicePk, aliceBackupPk, _call(address(boys), 0, abi.encodeCall(QuantumBoys.list, (1, 2 ether, vm.getBlockTimestamp() + 1 days, boys.revealSeed() == 0))));
         vm.prank(bob);
         boys.buy{value: 2 ether}(1, bob);
         assertEq(address(seal).balance, 1.8 ether);

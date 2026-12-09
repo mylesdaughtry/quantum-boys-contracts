@@ -200,6 +200,28 @@ contract DeployTest is Test {
         a.allowPlaceholderArt = false;
         a.art[7] = bytes1(uint8(a.art[7]) & 0xfe); // not marked as the stand-in
         a.art[a.art.length - 1] ^= 0x01; // and not the stand-in's drawings either
+        a.expectedArtSha256 = sha256(a.art); // the owner names the final file
+        s.checkArt(a);
+    }
+
+    /// Audit run 3, QB-28: the stand-in rebuilt without its mark has other bytes and no flag. On
+    /// mainnet only the file the owner names by its sha256 goes up.
+    function test_refuses_unnamedArtOnMainnet() public {
+        vm.chainId(1);
+        DeployQuantumBoys.Inputs memory a = _inputs(false);
+        a.allowPlaceholderArt = false;
+        a.art[7] = bytes1(uint8(a.art[7]) & 0xfe);
+        a.art[a.art.length - 1] ^= 0x01; // a rebuilt stand-in: other bytes, no flag
+        bytes memory why = bytes(
+            "on mainnet, set EXPECTED_ART_SHA256 to the sha256 of the final art file (art/build/art.json, \"sha256\"), and use that file"
+        );
+        vm.expectRevert(why);
+        s.checkArt(a);
+        a.expectedArtSha256 = sha256("some other art file");
+        vm.expectRevert(why);
+        s.checkArt(a);
+        vm.chainId(11155111); // on a test network it is just art
+        a.expectedArtSha256 = 0;
         s.checkArt(a);
     }
 
@@ -467,10 +489,24 @@ contract DeployTest is Test {
 
     // ------------------------------------------------------------------ interrupted runs
 
-    /// Run again with the same plan: the four planned contracts and the treasury Seal are kept; the
-    /// rest is deployed again and the result checks out.
+    /// Audit run 3, QB-29: run again after a launch that finished (the operator thought it hadn't):
+    /// refused, so no second collection is made by accident.
+    function test_rerun_afterAFinishedLaunchIsRefused() public {
+        (, DeployQuantumBoys.Inputs memory a) = _launch(false);
+        a.keepEarlierCore = true;
+        vm.expectRevert(
+            bytes(
+                "the deployer sent more transactions than planned before the art: an earlier run may have made QuantumBoys already. Look at the deployer's transactions; if it did, run verifyDeployment instead. If it didn't, set NEW_TAIL=true to deploy the art, the renderer and QuantumBoys"
+            )
+        );
+        s.deploy(a);
+    }
+
+    /// Run again with the same plan, saying so: the four planned contracts and the treasury Seal
+    /// are kept; the rest is deployed again and the result checks out.
     function test_rerun_keepsWhatIsAlreadyThere() public {
         (DeployQuantumBoys.Deployment memory d1, DeployQuantumBoys.Inputs memory a) = _launch(false);
+        (a.keepEarlierCore, a.newTail) = (true, true);
         DeployQuantumBoys.Deployment memory d2 = s.deploy(a);
         assertEq(d2.falcon, d1.falcon);
         assertEq(address(d2.registry), address(d1.registry));
@@ -498,8 +534,35 @@ contract DeployTest is Test {
         DeployQuantumBoys.Inputs memory a = _inputs(true);
         DeployQuantumBoys.Plan memory p = _treasurySigns(a);
         vm.etch(p.registry, type(SlhDsaVerifier).runtimeCode);
+        a.keepEarlierCore = true;
         vm.expectRevert(bytes("VerifierRegistry: code differs from this build"));
         s.deploy(a);
+    }
+
+    /// Audit run 3, QB-27: a registry or factory already at its planned address is kept only if the
+    /// operator says it was their own earlier run: its constructor can't be checked.
+    function test_refuses_toKeepAnEarlierRegistryUnlessTold() public {
+        DeployQuantumBoys.Inputs memory a = _inputs(false);
+        DeployQuantumBoys.Plan memory p = _treasurySigns(a);
+        uint8[] memory algs = new uint8[](2);
+        (algs[0], algs[1]) = (1, 2);
+        address[] memory launch = new address[](2);
+        (launch[0], launch[1]) = (p.falcon, p.slh);
+        vm.startBroadcast(deployer);
+        new FalconVerifier();
+        new SlhDsaVerifier();
+        new VerifierRegistry(algs, launch);
+        vm.stopBroadcast();
+        vm.expectRevert(
+            bytes(
+                "VerifierRegistry: already at its planned address, made before this run. Check it was your own earlier run (the deployer's transaction at that nonce, with this repository's code), then set KEEP_EARLIER_CORE=true"
+            )
+        );
+        s.deploy(a);
+        vm.stopBroadcast(); // the refused run stopped inside its broadcast
+        a.keepEarlierCore = true;
+        DeployQuantumBoys.Deployment memory d = s.deploy(a);
+        assertEq(address(d.registry), p.registry);
     }
 
     // ------------------------------------------------------------------ verifyDeployment catches
@@ -524,6 +587,71 @@ contract DeployTest is Test {
         a = _inputs(false);
         a.falconPk = s.falconKeyToCompact(_nistPk(2));
         _check(d, a, "treasury main key is not the one given");
+    }
+
+    /// Audit run 3, QB-25: the compiler writes an immutable in several places. A splitter whose
+    /// getter copy of the treasury is honest but whose other copy (the one split() pays) points
+    /// elsewhere used to pass as "this build". Now every copy must match.
+    function test_check_catchesImmutableCopiesThatDiffer() public {
+        (DeployQuantumBoys.Deployment memory d, DeployQuantumBoys.Inputs memory a) = _launch(true);
+        address sp = address(d.splitter);
+        bytes memory code = sp.code;
+        bytes20 t = bytes20(address(d.treasury));
+        uint256 found;
+        uint256 last;
+        for (uint256 i; i + 20 <= code.length; ++i) {
+            bool same = true;
+            for (uint256 k; k < 20 && same; ++k) {
+                same = code[i + k] == t[k];
+            }
+            if (same) (found, last) = (found + 1, i);
+        }
+        assertGt(found, 1, "the treasury sits in more than one place");
+        code[last + 19] ^= 0x01; // one copy now names another address
+        vm.etch(sp, code);
+        _check(d, a, "RoyaltySplitter: two copies of one immutable differ");
+    }
+
+    /// The renderer's values without getters: its code must equal a renderer made from the art. A
+    /// renderer with one such value changed in every copy (so the copies agree and the getters still
+    /// answer right) is refused.
+    function test_check_rebuildsTheRendererFromTheArt() public {
+        (DeployQuantumBoys.Deployment memory d, DeployQuantumBoys.Inputs memory a) = _launch(true);
+        new DeployQuantumBoys().check(d, a, false); // a sound launch passes
+        address r = address(d.renderer);
+        bytes memory original = r.code;
+        (bytes32 h, uint256 len, uint256 cs) = (d.renderer.artHash(), d.renderer.artLength(), d.renderer.chunkSize());
+        string memory j = vm.readFile("out/QuantumBoysRenderer.sol/QuantumBoysRenderer.json");
+        string memory refs = ".deployedBytecode.immutableReferences";
+        string[] memory keys = vm.parseJsonKeys(j, refs);
+        bool tried;
+        for (uint256 i; i < keys.length && !tried; ++i) {
+            bytes memory code = bytes.concat(original);
+            string memory base = string.concat(refs, ".", keys[i]);
+            for (uint256 k; vm.keyExistsJson(j, string.concat(base, "[", vm.toString(k), "]")); ++k) {
+                uint256 st = vm.parseJsonUint(j, string.concat(base, "[", vm.toString(k), "].start"));
+                uint256 l = vm.parseJsonUint(j, string.concat(base, "[", vm.toString(k), "].length"));
+                code[st + l - 1] ^= 0x01; // every copy, the same way
+            }
+            vm.etch(r, code);
+            if (d.renderer.artHash() == h && d.renderer.artLength() == len && d.renderer.chunkSize() == cs) {
+                tried = true; // a value no getter shows
+                _check(d, a, "renderer: its code differs from a renderer made from this art");
+            }
+            vm.etch(r, original);
+        }
+        assertTrue(tried, "the renderer has values without getters");
+    }
+
+    /// Audit run 3, QB-27: a Seal already at the artist's address must be on the artist's keys
+    /// (a hostile factory constructor could have made it on others and taken the artist's half).
+    function test_check_catchesAnArtistSealOnOtherKeys() public {
+        (DeployQuantumBoys.Deployment memory d, DeployQuantumBoys.Inputs memory a) = _launch(true);
+        address artistSeal = d.factory.sealAddress(
+            Seal.Key(d.falcon, keccak256(a.artistFalconPk)), Seal.Key(d.slh, keccak256(a.artistSlhPk))
+        );
+        vm.etch(artistSeal, address(d.treasury).code); // a Seal clone, set up by nobody we know
+        _check(d, a, "the artist's Seal already exists, on keys other than the artist's");
     }
 
     function test_check_catchesCodeThatIsNotThisBuild() public {

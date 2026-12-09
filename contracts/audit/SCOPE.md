@@ -2,13 +2,17 @@
 
 For the audit firm. One page on what to audit, how to run it, and what is already known.
 
-**Status:** not deployed anywhere. **Version to audit:** the third freeze of 2026-12-07, git tag `audit-freeze-2026-12-07c`: the 1,039 files
-listed in `FREEZE-2026-12-07c.sha256` (SHA-256 of its list: `d7c163ca066a6abb0f154bdaa797a8e84f29032924f6c51e868a194c03d92616`).
-To check your copy, from the project folder: `tail -n +5 contracts/audit/FREEZE-2026-12-07c.sha256 | shasum -a 256 -c`.
-It adds the collection's fee (item 7 below) and the test setting in `foundry.toml` to the second
-freeze (tag `audit-freeze-2026-12-07b`, list `FREEZE-2026-12-07b.sha256`), which added the fixes
-for outside audit 1 and the holder's wait to the first (tag `audit-freeze-2026-12-07`, list
-`FREEZE-2026-12-07.sha256`). Both earlier lists are kept for reference.
+**Status:** not deployed anywhere. **Version to audit:** the second freeze of 2026-12-08, git tag `audit-freeze-2026-12-08b`: the 1,043 files
+listed in `FREEZE-2026-12-08b.sha256` (SHA-256 of its list: `808beb6fa74a7359a14d02d89019e13b4cabc8eb60dba0003d6c271a03140bde`).
+To check your copy, from the project folder: `tail -n +5 contracts/audit/FREEZE-2026-12-08b.sha256 | shasum -a 256 -c`.
+It adds the fixes for our own audit run 3 (`FUSED-AUDIT-2026-12-08-run3.md`) to the first freeze of
+2026-12-08 (list `FREEZE-2026-12-08.sha256`, the version run 3 audited; it was never committed on
+its own, so it has no tag), which added the fixes for outside audit 2 (`OUTSIDE-AUDIT-2-2026-12-08.md`) to the third freeze of
+2026-12-07 (tag `audit-freeze-2026-12-07c`, list `FREEZE-2026-12-07c.sha256`), which added the
+collection's fee (item 7 below) and the test setting in `foundry.toml` to the second freeze (tag
+`audit-freeze-2026-12-07b`, list `FREEZE-2026-12-07b.sha256`), which added the fixes for outside
+audit 1 and the holder's wait to the first (tag `audit-freeze-2026-12-07`, list
+`FREEZE-2026-12-07.sha256`). The earlier lists are kept for reference.
 Build outputs, `node_modules`, this file and the out-of-scope `canary/` are not in the list. The two
 vendored libraries' own git histories are kept beside them as `.git-upstream`, outside the repository.
 
@@ -112,6 +116,8 @@ cd wallet && node --test test/core.test.js test/e2e.test.js
 | `FINDINGS.md` | Our own adversarial review of the first draft (86 agents, 90 findings, each with a proof test), what v2 changed, a second review, and everything since. |
 | `FUSED-AUDIT-2026-12-06.md` and `-run2.md` | The latest internal pass. Run 1 broke the art cleaner (QB-1 to QB-4, fixed). Run 2 (24 specialists, 2026-12-07) found 17 new problems (QB-5 to QB-21), among them a high one in `buy` (a buyer's contract could send the seller's money to the treasury). All but one are fixed, each with a test that fails against the old code; the owner kept QB-16 as a known limit (see the list below). Status table: `FINDINGS.md`, "Fused audit run 2". |
 | `OUTSIDE-AUDIT-1-2026-12-07.md` | An outside AI audit of the 2026-12-07 freeze, focused on the post-quantum path: 1 medium, 2 low, no forgery flaw found in the verifiers. Our answers: `FINDINGS.md`, "Outside audit 1". |
+| `FUSED-AUDIT-2026-12-08-run3.md` | Our third internal pass (2026-12-08): web research on Falcon, SLH-DSA and the quantum threat, 31 specialists including post-quantum verifier cores and a quantum-capable attacker, 3 checks per finding. No critical or high; 6 medium and 4 low (QB-22 to QB-31). Nine fixed, among them a change of rule the owner chose: both keys can't act at once while one verifier is frozen (QB-24, D17). QB-31, in the vault page, is open. Status table: `FINDINGS.md`, "Audit run 3". |
+| `OUTSIDE-AUDIT-2-2026-12-08.md` | The second outside AI audit, briefed to break into a Seal: 1 medium, 3 low, nothing that moves a Boy or ETH early or forges a signature. Three fixed (both-keys actions count on their own, the alarm cancels an older recovery, the two keys stay different keys), one left as written (A25). Our answers: `FINDINGS.md`, "Outside audit 2". |
 | `montecarlo/RESULTS.md` | Four simulations: a million random actions against the contracts, the reveal, the art picker, and a thief with one key against the holder. |
 
 Open and known, not for you to find again:

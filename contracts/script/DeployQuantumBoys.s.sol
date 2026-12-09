@@ -122,6 +122,9 @@ contract DeployQuantumBoys is Script {
         bytes artistFalconPk; // the artist's main key, compact form (1,024 bytes)
         bytes artistSlhPk; // the artist's backup key, 32 bytes
         bytes art; // art/build/art.bin
+        bytes32 expectedArtSha256; // mainnet: the sha256 of the final art file (art/build/art.json, "sha256")
+        bool keepEarlierCore; // keep a registry and factory an earlier run made (see _core)
+        bool newTail; // deploy the art, renderer and QuantumBoys although the deployer sent more than planned
     }
 
     struct Plan {
@@ -242,6 +245,9 @@ contract DeployQuantumBoys is Script {
         inp.mintEnd = vm.envOr("MINT_END", uint256(0));
         inp.allowPlaceholderArt = vm.envOr("ALLOW_PLACEHOLDER_ART", false);
         inp.art = vm.readFileBinary(vm.envOr("ART_FILE", ART_FILE));
+        inp.expectedArtSha256 = vm.envOr("EXPECTED_ART_SHA256", bytes32(0));
+        inp.keepEarlierCore = vm.envOr("KEEP_EARLIER_CORE", false);
+        inp.newTail = vm.envOr("NEW_TAIL", false);
         inp.gasMultiplierPct = vm.envOr("GAS_ESTIMATE_MULTIPLIER", uint256(130));
         inp.falconPk =
             inp.dryRun ? DRY_RUN_FALCON_KEY : falconKeyToCompact(vm.readFileBinary(vm.envString("TREASURY_FALCON_PK")));
@@ -368,6 +374,14 @@ contract DeployQuantumBoys is Script {
             require(t == p.treasury, "treasury Seal not at its planned address");
         }
 
+        // The art, the renderer and QuantumBoys can't be resumed: a second run makes them again. So
+        // if the deployer has already sent more than the launch plans up to here, an earlier run may
+        // have finished, and running on would make a second collection (audit run 3, QB-29).
+        require(
+            inp.newTail || vm.getNonce(inp.deployer) <= inp.planNonce + 5,
+            "the deployer sent more transactions than planned before the art: an earlier run may have made QuantumBoys already. Look at the deployer's transactions; if it did, run verifyDeployment instead. If it didn't, set NEW_TAIL=true to deploy the art, the renderer and QuantumBoys"
+        );
+
         address[] memory chunks = new address[](ArtData.count(inp.art.length, ArtData.CHUNK));
         for (uint256 i; i < chunks.length; ++i) {
             chunks[i] = _create(
@@ -437,6 +451,13 @@ contract DeployQuantumBoys is Script {
             require(
                 block.chainid != 1 || keccak256(art) != STAND_IN_UNMARKED,
                 "the art is the stand-in with its stand-in mark removed: put the final art in first"
+            );
+            // A stand-in rebuilt without its mark has other bytes and no flag, so neither check
+            // above sees it (audit run 3, QB-28). On mainnet the owner names the final art file by
+            // its sha256 (build_art.py writes it to art.json), and only that file goes up.
+            require(
+                block.chainid != 1 || (inp.expectedArtSha256 != 0 && sha256(art) == inp.expectedArtSha256),
+                "on mainnet, set EXPECTED_ART_SHA256 to the sha256 of the final art file (art/build/art.json, \"sha256\"), and use that file"
             );
             return;
         }
@@ -570,6 +591,19 @@ contract DeployQuantumBoys is Script {
             );
         }
         require(block.chainid != 1 || !r.standIn(), "renderer: stand-in art on mainnet");
+        // Most of the renderer's fixed values (where each table sits in the art file) have no
+        // getter. A renderer made here, from the same art data contracts, must have exactly the
+        // same code, so none of them can differ (audit run 3, QB-25).
+        {
+            address[] memory cs = new address[](r.chunkCount());
+            for (uint256 i; i < cs.length; ++i) {
+                cs[i] = address(r.chunks(i));
+            }
+            uint256 snap = vm.snapshotState();
+            bytes32 rebuilt = keccak256(address(new QuantumBoysRenderer(cs, inp.art.length, ArtData.CHUNK, keccak256(inp.art))).code);
+            vm.revertToState(snap);
+            require(keccak256(address(r).code) == rebuilt, "renderer: its code differs from a renderer made from this art");
+        }
 
         // 7. QuantumBoys.
         require(
@@ -587,6 +621,18 @@ contract DeployQuantumBoys is Script {
             d.splitter.treasury() == address(d.treasury) && d.splitter.artist() == artistSeal,
             "fee splitter: not the treasury and the artist's Seal"
         );
+        if (fresh && artistSeal.code.length != 0) {
+            // Made before the sale: it must be the artist's own, on the artist's keys. A factory
+            // whose constructor made it on other keys would take the artist's half for good
+            // (audit run 3, QB-27).
+            (address amv, bytes32 amk) = Seal(payable(artistSeal)).main();
+            (address abv, bytes32 abk) = Seal(payable(artistSeal)).backup();
+            require(
+                d.factory.isSeal(artistSeal) && amv == d.falcon && amk == keccak256(inp.artistFalconPk) && abv == d.slh
+                    && abk == keccak256(inp.artistSlhPk),
+                "the artist's Seal already exists, on keys other than the artist's"
+            );
+        }
         if (fresh) {
             // Fresh means no Boy minted yet. Its balance can't tell: anyone can send ETH to its
             // address, even before it exists, and that alone must not stop the launch.
@@ -686,8 +732,10 @@ contract DeployQuantumBoys is Script {
         require(!PQVerify.checkRaw(v, pk, m, sig), "the SLH-DSA verifier accepts an altered signature");
     }
 
-    /// Runtime code equals this repository's build, except at the immutables (their values are
-    /// checked through the getters above). The metadata hash at the end pins the exact sources.
+    /// Runtime code equals this repository's build, except at the immutables. The compiler writes
+    /// each immutable in several places; every place must hold the same value, so the getter
+    /// checks in check() (and the exact rebuilds in _rebuiltSame) prove every copy, not only the
+    /// one the getter reads (audit run 3, QB-25). The metadata hash at the end pins the sources.
     function _sameCode(address a, string memory name) internal view {
         string memory file = keccak256(bytes(name)) == keccak256("DryRunFalcon") ? "DeployQuantumBoys.s" : name;
         string memory artifact = string.concat("out/", file, ".sol/", name, ".json");
@@ -700,12 +748,14 @@ contract DeployQuantumBoys is Script {
             string[] memory keys = vm.parseJsonKeys(j, refs);
             for (uint256 i; i < keys.length; ++i) {
                 string memory base = string.concat(refs, ".", keys[i]);
+                uint256 first = vm.parseJsonUint(j, string.concat(base, "[0].start"));
                 for (uint256 r; vm.keyExistsJson(j, string.concat(base, "[", vm.toString(r), "]")); ++r) {
                     string memory e = string.concat(base, "[", vm.toString(r), "]");
                     uint256 st = vm.parseJsonUint(j, string.concat(e, ".start"));
                     uint256 len = vm.parseJsonUint(j, string.concat(e, ".length"));
                     for (uint256 b; b < len; ++b) {
-                        want[st + b] = got[st + b];
+                        require(got[st + b] == got[first + b], string.concat(name, ": two copies of one immutable differ"));
+                        want[st + b] = got[first + b];
                     }
                 }
             }
@@ -727,12 +777,23 @@ contract DeployQuantumBoys is Script {
     // ============================================================================ sending
 
     /// One of the four contracts the treasury's signatures cover: it must land at its planned
-    /// address. Already there from an earlier run: kept, if it is this build.
+    /// address. Already there from an earlier run: kept, if it is this build. The registry and the
+    /// factory are kept only if the operator says so (KEEP_EARLIER_CORE): their code can be checked,
+    /// but not what their constructor did. Whoever could send from the deployer before this run
+    /// could have run a different constructor that left extra state behind, such as a Seal at the
+    /// artist's address on other keys (audit run 3, QB-27). The verifiers keep no state.
     function _core(Inputs memory inp, uint256 i, address planned, bytes memory init, string memory what)
         internal
         returns (address)
     {
         if (planned.code.length != 0) {
+            require(
+                i < 2 || inp.keepEarlierCore,
+                string.concat(
+                    what,
+                    ": already at its planned address, made before this run. Check it was your own earlier run (the deployer's transaction at that nonce, with this repository's code), then set KEEP_EARLIER_CORE=true"
+                )
+            );
             _sameCode(planned, what);
             console2.log(string.concat(what, ": already deployed by an earlier run, kept"));
             return planned;

@@ -33,6 +33,9 @@ uint64 constant ORDER_DELAY_MAX = 30 days;
 ///           - if someone proves the main key's verifier broken (it is frozen), nothing waiting
 ///             can ever run.
 ///         Both keys together (`executeWithBoth`) skip the box: forging that takes both keys.
+///         They count their own actions (`bothNonce`), so nothing the main key alone does can void
+///         an action both keys signed (outside audit 2, finding 1). The two keys are always two
+///         different keys: every key change keeps it so, as the factory does at creation (finding 3).
 ///
 ///         Who wins a disagreement: both keys beat one key. With one key each, the backup key wins
 ///         (lockdown, then a recovery the main key can't cancel), slowly. The alarm sounds once and
@@ -48,9 +51,11 @@ uint64 constant ORDER_DELAY_MAX = 30 days;
 ///
 ///         If the main key's verifier is frozen (for example after a Falcon break), the main key
 ///         can no longer act alone. The way out is the backup key (startRecovery, onto any trusted
-///         verifier) or both keys together (executeWithBoth). While the two keys use different
-///         algorithms (the normal case: Falcon main, SLH-DSA backup), executeWithBoth works whatever
-///         the registry says.
+///         verifier, after RECOVERY_DELAY). If the backup key's verifier is frozen, the way out is
+///         a main-key order through the box that replaces the backup key (setBackup). While exactly
+///         one of the two verifiers is frozen, both keys together can't act at once
+///         (executeWithBoth, ERC-1271): anyone could forge the frozen half, so the other key alone
+///         would count as both (audit run 3, QB-24).
 ///
 ///         Every signed message is bound to this chain, this Seal and its key epoch. The epoch goes
 ///         up on every key change, so nothing signed under an earlier key works again, even if that
@@ -123,7 +128,10 @@ contract Seal is IERC1271, IERC721Receiver, IERC1155Receiver {
     /// How long a main-key order waits in the box. Chosen when the Seal is made; changed only by
     /// a signed action (setOrderDelay). A change doesn't move orders already waiting.
     uint64 public orderDelay;
-    uint256 public nonce; // one per signed order; spent when it is queued (or run, with both keys)
+    uint256 public nonce; // one per main-key order; spent when it is queued
+    /// One per both-keys action; spent when it runs. Kept apart from `nonce` so the main key alone
+    /// can't void a both-keys action by queueing an order first (outside audit 2, finding 1).
+    uint256 public bothNonce;
     /// How many signed actions have run. It goes up before each one's calls, so QuantumBoys can
     /// tie an approval to the one action that gave it.
     uint256 public runs;
@@ -235,13 +243,17 @@ contract Seal is IERC1271, IERC721Receiver, IERC1155Receiver {
     /// @notice The backup key sounds the alarm: the main key is in the wrong hands. Every waiting
     ///         order, every listing and every outstanding signature dies (the epoch goes up), and
     ///         the main key can do nothing (not even cancel a recovery) until a recovery replaces
-    ///         it or both keys call endLockdown. Needs the backup key's verifier to be trusted.
-    ///         Refused while the alarm is already sounded (see "Who wins a disagreement").
+    ///         it or both keys call endLockdown. A recovery requested before the alarm is cancelled
+    ///         too: it was signed before the backup key said the main key is in the wrong hands, and
+    ///         could name that key (outside audit 2, finding 2). The backup key starts a new one.
+    ///         Needs the backup key's verifier to be trusted. Refused while the alarm is already
+    ///         sounded (see "Who wins a disagreement").
     function lockdown(bytes calldata backupPublicKey, bytes calldata backupSignature) external {
         if (!registry.isTrusted(backup.verifier)) revert Untrusted();
         if (lockedDown) revert AlreadyLocked();
         if (!_check(backup, backupPublicKey, lockdownDigest(), backupSignature)) revert BadSignature();
         lockedDown = true;
+        _clearRecovery();
         uint64 e = epoch + 1;
         epoch = e;
         emit LockedDown(e);
@@ -269,11 +281,12 @@ contract Seal is IERC1271, IERC721Receiver, IERC1155Receiver {
         return _orders[id];
     }
 
-    /// @notice Runs `calls` if both keys signed executeWithBothDigest(calls, terms, nonce).
-    ///         When the two keys use different algorithms, it does not ask the registry, so a
-    ///         freeze can never trap a holder who has both keys, and forging it takes
-    ///         breaking both algorithms. When both keys use the same algorithm, one break forges
-    ///         both signatures, so at least one of the two verifiers must still be trusted.
+    /// @notice Runs `calls` if both keys signed executeWithBothDigest(calls, terms, bothNonce).
+    ///         Both verifiers must be trusted: once one is frozen, anyone can forge its half, and
+    ///         one stolen key would act at once (audit run 3, QB-24). The holder then leaves the
+    ///         slow way: the backup key's recovery if the main verifier is frozen, a main-key order
+    ///         (setBackup) if the backup's is. Only if both are frozen and the keys use different
+    ///         algorithms does it still run, as the one way out left (see _bothKeysAllowed).
     ///         It skips the box and works during a lockdown.
     function executeWithBoth(
         Call[] calldata calls,
@@ -285,12 +298,12 @@ contract Seal is IERC1271, IERC721Receiver, IERC1155Receiver {
     ) external returns (bytes[] memory) {
         _checkTerms(terms);
         if (!_bothKeysAllowed()) revert Untrusted();
-        uint256 n = nonce;
+        uint256 n = bothNonce;
         bytes32 digest = executeWithBothDigest(calls, terms, n);
         if (!_check(main, publicKey, digest, signature) || !_check(backup, backupPublicKey, digest, backupSignature)) {
             revert BadSignature();
         }
-        nonce = n + 1; // spent before any call, so a call can't replay this action
+        bothNonce = n + 1; // spent before any call, so a call can't replay this action
         return _run(calls, terms, n, msg.sender);
     }
 
@@ -349,25 +362,28 @@ contract Seal is IERC1271, IERC721Receiver, IERC1155Receiver {
     /// @notice Change the main key, its verifier, or both: rotate the key, or opt in to another
     ///         trusted verifier (a cheaper one, or a precompile). The new key must sign
     ///         possessionDigest(newMain) through the new verifier, so a typo or an incompatible
-    ///         verifier can't lock the Seal. Cancels any pending recovery.
+    ///         verifier can't lock the Seal. It can't be the backup key. Cancels any pending recovery.
     function setMain(Key calldata newMain, bytes calldata publicKey, bytes calldata possessionSignature)
         external
         onlySelf
     {
         if (!registry.isTrusted(newMain.verifier)) revert Untrusted();
+        _requireTwoKeys(newMain.keyHash, backup.keyHash);
         _requirePossession(newMain, publicKey, possessionSignature);
         _setMain(newMain);
         _clearRecovery();
     }
 
     /// @notice Change the backup key. It must be SLH-DSA on a trusted verifier and must prove
-    ///         possession. Cancels any pending recovery and ends the alarm, which is the answer to a
-    ///         stolen backup key. A main-key order can only get here while no alarm holds.
+    ///         possession, and can't be the main key. Cancels any pending recovery and ends the
+    ///         alarm, which is the answer to a stolen backup key. A main-key order can only get here
+    ///         while no alarm holds.
     function setBackup(Key calldata newBackup, bytes calldata publicKey, bytes calldata possessionSignature)
         external
         onlySelf
     {
         _requireBackupVerifier(newBackup.verifier);
+        _requireTwoKeys(main.keyHash, newBackup.keyHash);
         _requirePossession(newBackup, publicKey, possessionSignature);
         _setBackup(newBackup);
         _clearRecovery();
@@ -404,7 +420,8 @@ contract Seal is IERC1271, IERC721Receiver, IERC1155Receiver {
     /// @notice The backup key asks to replace the main key, and optionally itself, after
     ///         RECOVERY_DELAY. This is the way out when the main key is lost, or when its verifier
     ///         is frozen: `newMain` may use any trusted verifier, of any algorithm.
-    ///         A new request replaces a pending one and restarts the clock.
+    ///         A new request replaces a pending one and restarts the clock. The new main key can't
+    ///         be the backup key the Seal will have (the new one if given, else the current one).
     function startRecovery(
         Key calldata newMain,
         Key calldata newBackup,
@@ -417,6 +434,8 @@ contract Seal is IERC1271, IERC721Receiver, IERC1155Receiver {
             if (newBackup.keyHash == 0) revert BadKey();
             _requireBackupVerifier(newBackup.verifier);
         }
+        // Checked here only: the backup key can't change while a request waits (setBackup cancels it).
+        _requireTwoKeys(newMain.keyHash, newBackup.verifier != address(0) ? newBackup.keyHash : backup.keyHash);
         uint64 id = recoveryId;
         if (!_check(backup, backupPublicKey, recoveryDigest(newMain, newBackup, id), backupSignature)) {
             revert BadSignature();
@@ -476,10 +495,22 @@ contract Seal is IERC1271, IERC721Receiver, IERC1155Receiver {
         if (terms.relayer != address(0) && msg.sender != terms.relayer) revert WrongRelayer();
     }
 
+    /// Whether both keys together may act at once (executeWithBoth, ERC-1271).
+    ///   Both verifiers trusted: yes.
+    ///   Exactly one frozen: no. Its half can be forged, so one stolen key would count as both and
+    ///     skip the box and the alarm (audit run 3, QB-24). Each case keeps a slower way out:
+    ///     main frozen, the backup key's recovery; backup frozen, a main-key order to setBackup.
+    ///   Both frozen: only if the keys use different algorithms. No slower way out is left then
+    ///     (orders need the main verifier, recovery the backup's), and refusing would trap
+    ///     everything in the Seal for good; on one algorithm a single break forges both halves.
     function _bothKeysAllowed() internal view returns (bool) {
         address mv = main.verifier;
         address bv = backup.verifier;
-        return registry.algOf(mv) != registry.algOf(bv) || registry.isTrusted(mv) || registry.isTrusted(bv);
+        bool mainTrusted = registry.isTrusted(mv);
+        bool backupTrusted = registry.isTrusted(bv);
+        if (mainTrusted && backupTrusted) return true;
+        if (mainTrusted || backupTrusted) return false;
+        return registry.algOf(mv) != registry.algOf(bv);
     }
 
     /// @dev Runs a signed action whose nonce is already spent; `payee` gets the relayer fee.
@@ -543,6 +574,12 @@ contract Seal is IERC1271, IERC721Receiver, IERC1155Receiver {
     function _requirePossession(Key memory key, bytes calldata publicKey, bytes calldata signature) internal view {
         if (key.keyHash == 0 || keccak256(publicKey) != key.keyHash) revert BadKey();
         if (!PQVerify.check(key.verifier, publicKey, _possessionDigest(key), signature)) revert BadSignature();
+    }
+
+    /// The main and backup key must be two different keys, or one signature would count as both
+    /// (executeWithBoth, isValidSignature). SealFactory checks the same at creation.
+    function _requireTwoKeys(bytes32 mainHash, bytes32 backupHash) internal pure {
+        if (mainHash == backupHash) revert BadKey();
     }
 
     function _requireBackupVerifier(address verifier) internal view {

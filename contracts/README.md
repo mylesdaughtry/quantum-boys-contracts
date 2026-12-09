@@ -73,7 +73,11 @@ how anyone proves a verifier broken.
    the team.
    A listing made before the reveal was priced blind, so it ends the moment the reveal is
    scheduled, before anyone can work out which art each Boy gets; nothing can be listed between
-   scheduling and the reveal. List again afterwards.
+   scheduling and the reveal. List again afterwards. The seller says which they priced for
+   (`list`'s `blind`: true before the reveal, false after), and the listing is refused if that no
+   longer holds when it is made. A Seal's listing waits in the box for days, so without this a
+   listing signed blind could go up after the reveal at its blind price, for anyone who has seen
+   the art to buy (audit run 3, QB-22). Such an order now never runs; sign it again.
 3. **Make a Seal.** The holder's wallet app makes a Falcon key and an SLH-DSA backup key. **Both**
    sign `createDigest`, then anyone submits `SealFactory.createSeal`. A typo in either key can't
    produce a Seal nobody can use. The address is known in advance (`sealAddress`), but **create the
@@ -97,7 +101,8 @@ how anyone proves a verifier broken.
      outstanding signature dies, and the main key can do nothing (not even cancel a recovery)
      until a recovery replaces it, or both keys lift the lockdown (`endLockdown`) or replace
      either key (a new key never sounded that alarm; outside audit 1, OA-3). It sounds once
-     and holds; sounding it again is refused until it is lifted;
+     and holds; sounding it again is refused until it is lifted. It also cancels any recovery
+     requested before it, which could name a key the thief holds (outside audit 2, OA2-2);
    - if someone proves the main key's verifier broken (step 8), nothing waiting can ever run ("jail").
 
    So a thief with only the main key gets nothing for the whole wait (3 to 30 days), in public, and the owner's backup
@@ -106,7 +111,13 @@ how anyone proves a verifier broken.
    order. **Who wins a disagreement:** both keys beat one key; with one key each, the backup key
    wins (alarm, then a recovery the main key can't cancel), after 7 days. (The alarm sounds only
    once so that a stolen backup key can't keep moving the epoch in front of the owner's both-keys
-   answer: audit run 2, QB-6.)
+   answer: audit run 2, QB-6.) Both-keys actions count on their own (`bothNonce`), apart from the
+   main key's orders (`nonce`), so the main key alone can't void one by queueing an order first,
+   even when the backup key's verifier is frozen and no alarm can sound (outside audit 2, OA2-1).
+   The two keys are always two different keys: the factory refuses one key for both, and so does
+   every later key change, or one signature would count as both (outside audit 2, OA2-3).
+   Both keys act at once only while both verifiers are trusted: once one is frozen, anyone can
+   forge its half, and one stolen key would count as both (audit run 3, QB-24).
 
    ERC-1271 signatures (permits, off-chain orders) act at once, so they need **both** keys: with
    the main key alone they would be a way around the box.
@@ -146,12 +157,15 @@ how anyone proves a verifier broken.
    its own bounty, so listing a fake verifier and "breaking" it pays nothing real.
    Seals on a frozen verifier stop working with the main key
    alone, and orders already waiting can't run (so a forger is stopped too). If it is the backup
-   key's verifier, a lockdown stops counting. The holder gets out with the backup key (recovery onto any
-   trusted verifier) or with both keys together (`executeWithBoth`). While the two keys use
-   different algorithms (Falcon and SLH-DSA, the normal setup), `executeWithBoth` ignores the
-   registry, so no freeze can trap a holder, and a forger would need to break both
-   algorithms. If both keys end up on one algorithm (say, after a Falcon break the main key moves to
-   SLH-DSA), one break forges both, so then at least one of the two verifiers must still be trusted.
+   key's verifier, a lockdown stops counting. The holder gets out with the other key, the slow
+   way: if the main key's verifier is frozen, the backup key's recovery onto any trusted verifier
+   (7 days); if the backup key's is, a main-key order through the box that moves the backup key to
+   a sound verifier (`setBackup`, after the Seal's wait). Both keys together (`executeWithBoth`,
+   and ERC-1271) are refused while exactly one of the two verifiers is frozen: anyone can forge
+   the frozen half, so the other key alone would count as both and skip the box and the alarm
+   (audit run 3, QB-24; the owner chose this over keeping both keys instant, 2026-12-08). Only if
+   both verifiers are frozen and the keys use different algorithms do both keys still act, since
+   no slower way out is left then and refusing would trap everything in the Seal.
 
    **What a canary can't catch** (outside audit 1, OA-1; the owner kept the canary as it is,
    2026-12-07). A canary key is uniformly random and has never signed anything, so only a forgery
@@ -309,8 +323,15 @@ partial rebuild can leave `out/` holding code compiled differently from what the
      bytes, the signature detached (header byte 0x39, as PQClean and liboqs write it, padded or
      not). The script turns both into the form `FalconVerifier` takes.
 3. **Run.** Everything is checked in a simulation first; forge sends only if every check passes.
-   `--slow` stops at a failed transaction. If a run stops partway, run the same command again: it
-   keeps what is already there (if it is this build) and carries on.
+   `--slow` stops at a failed transaction. On mainnet add `EXPECTED_ART_SHA256=<the "sha256" in
+   art/build/art.json of the final build>`: only that art file goes up (audit run 3, QB-28: a
+   stand-in rebuilt without its mark would pass every other check). If a run stops partway, look at
+   the deployer's transactions before running again. The two verifiers are kept if they are this
+   build. A registry or factory already at its planned address is kept only with
+   `KEEP_EARLIER_CORE=true`, after you have checked it was your own earlier run: its code can be
+   checked, its constructor can't (QB-27). The art, the renderer and QuantumBoys can't be resumed;
+   if the deployer has sent more than planned, the script refuses (an earlier run may have finished,
+   and a second run would make a second collection, QB-29) unless `NEW_TAIL=true`.
    ```bash
    EXPECTED_CHAIN_ID=1 PLAN_NONCE=<from step 1> MINT_START=<unix seconds> MINT_END=<unix seconds> TREASURY_FALCON_PK=deploy/1/treasury-falcon.pub TREASURY_SLH_PK=deploy/1/treasury-slh.pub TREASURY_FALCON_SIG=deploy/1/treasury-falcon.sig TREASURY_SLH_SIG=deploy/1/treasury-slh.sig ARTIST_FALCON_PK=deploy/1/artist-falcon.pub ARTIST_SLH_PK=deploy/1/artist-slh.pub forge script script/DeployQuantumBoys.s.sol:DeployQuantumBoys --rpc-url <rpc> --account <deployer> --broadcast --slow
    ```
@@ -326,7 +347,9 @@ What it checks, refusing on any failure:
   `ALLOW_PLACEHOLDER_ART=true`); every transaction fits Ethereum's 2^24 gas cap, with forge's 30%
   margin.
 - **After, in the simulation, and again in step 4:** every address holds this repository's
-  build, byte for byte (immutables aside); the treasury is a Seal on exactly the given keys,
+  build, byte for byte (immutables aside, and every copy of one immutable must hold the same value,
+  so the getter checks prove them all; the renderer must equal one rebuilt here from the art,
+  audit run 3, QB-25); a Seal already at the artist's address is on the artist's keys; the treasury is a Seal on exactly the given keys,
   unused; the Falcon verifier accepts NIST's test vector and refuses it altered; the SLH-DSA
   verifier accepts an OpenSSL signature and refuses it altered; both are launch verifiers,
   trusted, not frozen; the renderer holds exactly the art file (each data contract checked byte

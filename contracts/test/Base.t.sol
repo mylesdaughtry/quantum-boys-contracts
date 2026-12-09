@@ -18,6 +18,10 @@ import {ArtData} from "../script/ArtData.sol";
 ///   - a treasury Seal
 ///   - the renderer, on the stand-in art (test/data/art-standin, built by art/build_art.py)
 abstract contract Base is Test {
+    /// What a seller priced for when listing (QuantumBoys.list's `blind`), read before a prank or an
+    /// expected revert so the read doesn't use them up.
+    bool internal blindNow;
+
     string constant STAND_IN_ART = "test/data/art-standin/art.bin";
 
     uint8 constant FALCON = 1;
@@ -193,7 +197,7 @@ abstract contract Base is Test {
         returns (bytes[] memory)
     {
         Seal.Terms memory terms = _terms(0);
-        bytes32 d = seal.executeWithBothDigest(calls, terms, seal.nonce());
+        bytes32 d = seal.executeWithBothDigest(calls, terms, seal.bothNonce());
         bytes memory sig = _sign(_mainVerifier(seal), pk, d);
         bytes memory backupSig = _sign(_backupVerifier(seal), backupPk, d);
         vm.prank(relayer);
@@ -202,6 +206,17 @@ abstract contract Base is Test {
 
     function _possession(Seal seal, address verifier, bytes memory pk) internal view returns (bytes memory) {
         return _sign(verifier, pk, seal.possessionDigest(_key(verifier, pk)));
+    }
+
+    /// The backup key `backupPk` (on the Seal's SLH-DSA verifier) replaces the main key with `newPk`
+    /// on `verifier`, the slow way: request, RECOVERY_DELAY, finish.
+    function _recoverOnto(Seal seal, bytes memory backupPk, address verifier, bytes memory newPk) internal {
+        Seal.Key memory nm = _key(verifier, newPk);
+        Seal.Key memory none;
+        bytes memory sig = _sign(_backupVerifier(seal), backupPk, seal.recoveryDigest(nm, none, seal.recoveryId()));
+        seal.startRecovery(nm, none, backupPk, sig);
+        vm.warp(vm.getBlockTimestamp() + seal.RECOVERY_DELAY());
+        seal.finishRecovery(newPk, _possession(seal, verifier, newPk), "", "");
     }
 
     // ------------------------------------------------------------ registry: listing and canary proofs

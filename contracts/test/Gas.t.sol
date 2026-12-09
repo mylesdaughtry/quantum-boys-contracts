@@ -66,7 +66,7 @@ contract GasTest is Base {
         // the same move with both keys, no wait
         calls = _call(address(boys), 0, abi.encodeCall(IERC721.transferFrom, (address(seal), alice, 5)));
         terms = _terms(0);
-        bytes32 bd = seal.executeWithBothDigest(calls, terms, seal.nonce());
+        bytes32 bd = seal.executeWithBothDigest(calls, terms, seal.bothNonce());
         bytes memory ms = _sign(address(falcon), alicePk, bd);
         bytes memory bs = _sign(address(slh), aliceBackupPk, bd);
         vm.startSnapshotGas("executeWithBoth: move a sealed Boy out (+1 Falcon +1 SLH-DSA check)");
@@ -90,7 +90,7 @@ contract GasTest is Base {
         _measure("run: accept an offer");
 
         // list, then buy
-        calls = _call(address(boys), 0, abi.encodeCall(QuantumBoys.list, (4, 0.4 ether, vm.getBlockTimestamp() + 7 days)));
+        calls = _call(address(boys), 0, abi.encodeCall(QuantumBoys.list, (4, 0.4 ether, vm.getBlockTimestamp() + 7 days, boys.revealSeed() == 0)));
         terms = _terms(0);
         sig = _signExec(seal, alicePk, calls, terms);
         n = seal.nonce();
