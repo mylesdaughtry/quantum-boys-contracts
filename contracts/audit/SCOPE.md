@@ -3,7 +3,7 @@
 For the audit firm. One page on what to audit, how to run it, and what is already known.
 
 **Status:** not deployed anywhere. **Version to audit:** the freeze of 2026-12-09, git tag `audit-freeze-2026-12-09`: the 1,045 files
-listed in `FREEZE-2026-12-09.sha256` (SHA-256 of its list: `1b4a9f67cdbf80cd010139be64c61aab97affc3655ee1359c1133e67b7a39262`).
+listed in `FREEZE-2026-12-09.sha256` (SHA-256 of its list: `6d48ac25ce73ad9e9a43448002bd24b18fdabadcaf9af68566982a4c4a260daa`).
 To check your copy, from the project folder: `tail -n +5 contracts/audit/FREEZE-2026-12-09.sha256 | shasum -a 256 -c`.
 It makes the mint free, with an allowlist for the first two hours and 6 per wallet (item 9 below),
 on top of the second freeze of 2026-12-08 (tag `audit-freeze-2026-12-08b`, list

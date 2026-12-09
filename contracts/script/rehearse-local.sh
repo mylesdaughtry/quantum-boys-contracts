@@ -12,7 +12,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-RPC=http://127.0.0.1:8550
+RPC=http://127.0.0.1:8545
 DEPLOYER=0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266 # anvil's first test account
 BUYER=0x70997970C51812dc3A010C7d01b50e0d17dc79C8    # anvil's second test account
 BUYER2=0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC   # anvil's third test account
@@ -32,7 +32,7 @@ python3 -I ../art/build_art.py --check ../art/build/art.bin
 echo "== 0. a full rebuild (the checks compare the deployed code with this build)"
 forge build --force >/dev/null
 KEYS=$(mktemp -d)
-anvil --hardfork osaka --port 8550 --silent &
+anvil --hardfork osaka --silent &
 ANVIL=$!
 trap 'kill $ANVIL 2>/dev/null; rm -rf "$KEYS" deploy/31337 broadcast/DeployQuantumBoys.s.sol/31337 cache/DeployQuantumBoys.s.sol/31337; rmdir broadcast/DeployQuantumBoys.s.sol broadcast cache/DeployQuantumBoys.s.sol 2>/dev/null || true' EXIT
 until cast chain-id --rpc-url $RPC >/dev/null 2>&1; do sleep 0.2; done
